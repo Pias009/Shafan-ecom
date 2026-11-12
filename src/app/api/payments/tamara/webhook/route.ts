@@ -9,7 +9,6 @@ import {
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import { expirePendingCheckout } from "@/services/checkout/pending-checkout";
 
 const NOTIFICATION_KEY_FALLBACK = "b6a80876-6b88-4692-8949-7f34578e3c89";
 
@@ -104,36 +103,19 @@ export async function POST(request: NextRequest) {
     });
 
     if (pendingCheckout) {
-      switch (eventType) {
-        case "order_approved":
-        case "order_authorised":
-        case "order_authorized":
-        case "payment.approved":
-        case "payment.authorized":
-        case "payment.captured": {
-          console.log(`[Tamara Webhook] Processing payment approval for PendingCheckout ${pendingCheckout.id}...`);
-          const result = await capturePendingTamaraCheckout(pendingCheckout.id, {
-            tamaraCheckoutId: orderId,
-            knownStatus: eventType,
-          });
-          console.log(`[Tamara Webhook] Promotion result:`, result);
-          break;
-        }
-
-        case "payment.declined":
-        case "order_declined":
-        case "order_cancelled":
-        case "order_canceled":
-        case "order_expired": {
-          console.log(`[Tamara Webhook] Expiring PendingCheckout ${pendingCheckout.id} due to ${eventType}`);
-          await expirePendingCheckout(pendingCheckout.id);
-          break;
-        }
-
-        default:
-          console.log(`[Tamara Webhook] Unhandled event: ${eventType}`);
+      // Whatever the event is called, ask Tamara for the order's real status
+      // (as the cron does): approved/authorised → capture + create the order,
+      // declined/expired → expire, anything else → leave for a later event.
+      // Trusting event names let a paid order sit until the nightly cron.
+      console.log(`[Tamara Webhook] ${eventType || "(no event_type)"} for PendingCheckout ${pendingCheckout.id}; checking status with Tamara`);
+      const result = await capturePendingTamaraCheckout(pendingCheckout.id, {
+        tamaraCheckoutId: orderId || undefined,
+      });
+      console.log(`[Tamara Webhook] Result:`, result);
+      if (!result.ok && result.reason === "tamara_api_error") {
+        // Couldn't reach Tamara — make Tamara retry the notification.
+        return NextResponse.json({ error: "Status check failed" }, { status: 500 });
       }
-
       return NextResponse.json({ received: true });
     }
 

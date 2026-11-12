@@ -75,15 +75,15 @@
   "crons": [
     {
       "path": "/api/cron/tamara-verify",
-      "schedule": "0 0 * * *"
+      "schedule": "*/10 * * * *"
     },
     {
       "path": "/api/cron/tabby-verify",
-      "schedule": "0 3 * * *"
+      "schedule": "2-59/10 * * * *"
     },
     {
       "path": "/api/cron/stripe-verify",
-      "schedule": "0 6 * * *"
+      "schedule": "4-59/10 * * * *"
     }
   ],
   "git": {

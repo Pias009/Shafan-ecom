@@ -39,8 +39,13 @@ export async function verifyStripeWebhook(body: string, signature: string) {
   // as a generic 400 "Invalid signature") — making a config mistake
   // indistinguishable from an actual attack/misconfiguration in Stripe's
   // Dashboard webhook logs, the only place most people check first.
-  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!endpointSecret) {
+  // Trim stray quotes/whitespace from a pasted value, and allow several
+  // comma-separated secrets (rotation, or one endpoint per domain/mode).
+  const secrets = (process.env.STRIPE_WEBHOOK_SECRET || "")
+    .split(",")
+    .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean);
+  if (secrets.length === 0) {
     const err = new Error("STRIPE_WEBHOOK_SECRET is not configured");
     (err as any).isConfigError = true;
     throw err;
@@ -55,11 +60,19 @@ export async function verifyStripeWebhook(body: string, signature: string) {
     throw err;
   }
 
-  try {
-    const event = stripe.webhooks.constructEvent(body, signature, endpointSecret);
-    return event;
-  } catch (error: any) {
-    console.error("Stripe Webhook Verification Error:", error.message);
-    throw new Error(`Webhook Error: ${error.message}`);
+  let lastError: any;
+  for (const secret of secrets) {
+    try {
+      return stripe.webhooks.constructEvent(body, signature, secret);
+    } catch (error: any) {
+      lastError = error;
+    }
   }
+  // Shape only (never the secret itself) so a mismatched key is diagnosable in logs.
+  console.error(
+    "Stripe Webhook Verification Error:",
+    lastError?.message,
+    `| configured secrets: ${secrets.map((s) => `${s.startsWith("whsec_") ? "whsec_…" : "not whsec_"} (${s.length} chars)`).join(", ")}`
+  );
+  throw new Error(`Webhook Error: ${lastError?.message}`);
 }

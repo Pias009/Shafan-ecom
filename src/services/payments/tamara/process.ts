@@ -106,7 +106,10 @@ export async function capturePendingTamaraCheckout(
     "fully_captured",
     "order_approved",
     "order_authorised",
+    "order_authorized",
     "payment.approved",
+    "payment.authorised",
+    "payment.authorized",
     "payment.captured",
   ].includes(status) : false;
 
@@ -219,7 +222,10 @@ export async function captureAuthorizedTamaraOrder(
     "fully_captured",
     "order_approved",
     "order_authorised",
+    "order_authorized",
     "payment.approved",
+    "payment.authorised",
+    "payment.authorized",
     "payment.captured",
   ].includes(status) : false;
 
