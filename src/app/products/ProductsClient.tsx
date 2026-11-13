@@ -6,7 +6,7 @@ import { ProductQuickViewModal } from "@/components/ProductQuickViewModal";
 import { useCartStore } from "@/lib/cart-store";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { Filter, X, Flame, Search } from "lucide-react";
+import { Filter, X, Flame, Search, ArrowRight, ChevronUp } from "lucide-react";
 import { Price } from "@/components/Price";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
@@ -647,7 +647,7 @@ return sorted;
                 return (
                   <section key={label}>
                     <div className="flex items-center justify-between gap-3 md:gap-6 mb-6 md:mb-10 border-b border-[#890754]/20 pb-4 md:pb-6">
-                      <div className="flex items-center gap-3 md:gap-6">
+                      <div className="flex min-w-0 items-center gap-3 md:gap-6">
                         <h2 className="font-serif text-3xl md:text-5xl font-medium tracking-tight text-[#890754] uppercase drop-shadow-sm">{label}</h2>
                         <div className="h-px flex-1 bg-[#890754]/20 hidden md:block" />
                         <span suppressHydrationWarning className="font-body text-[9px] md:text-xs font-black text-[#890754]/70 tracking-[0.2em] uppercase hidden md:inline">
@@ -668,9 +668,11 @@ return sorted;
                               return next;
                             });
                           }}
-                          className="text-[10px] md:text-xs font-black uppercase tracking-widest text-[#890754] hover:text-[#540434] underline underline-offset-4 transition-colors"
+                          aria-expanded={isExpanded}
+                          className="see-all-cta see-all-cta--light inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] md:text-xs font-black uppercase tracking-widest text-[#890754] hover:text-[#540434] underline underline-offset-4 transition-colors"
                         >
-                          {isExpanded ? 'Show Less' : 'See All'}
+                          <span>{isExpanded ? 'Show Less' : 'See All'}</span>
+                          {isExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden /> : <ArrowRight className="h-3.5 w-3.5" aria-hidden />}
                         </button>
                       )}
                     </div>

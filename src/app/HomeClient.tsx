@@ -344,7 +344,7 @@ export default function HomeClient({
 
                 <Link
                   href="/products/flash-sales"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 text-white hover:text-pink-200 transition-colors text-[11px] sm:text-xs font-bold uppercase tracking-wider active:scale-95 shrink-0 whitespace-nowrap"
+                  className="see-all-cta inline-flex items-center gap-1 sm:gap-1.5 text-white hover:text-pink-200 transition-colors text-[11px] sm:text-xs font-bold uppercase tracking-wider active:scale-95 shrink-0 whitespace-nowrap"
                 >
                   <span>{isAr ? "عرض الكل" : "See All"}</span>
                   <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
