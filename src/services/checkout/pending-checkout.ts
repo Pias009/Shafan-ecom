@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { emailKey } from "@/lib/email-key";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { computeReadyBy, DELIVERY_METHOD_PICKUP, type PickupDetails } from "@/lib/pickup";
 import { sendServerPurchase } from "@/lib/ga-server";
@@ -222,6 +223,7 @@ export async function promoteToOrder(pendingCheckoutId: string, opts: PromoteToO
         userId: pc.userId || null,
         orderId: order.id,
         email: pc.email || null,
+        emailKey: emailKey(pc.email),
         amountSaved: pc.discountAmount || 0,
       },
     }).catch((err: any) => console.error("[promoteToOrder] discountUsage.create failed:", err));

@@ -101,8 +101,14 @@ export async function middleware(req: NextRequest) {
   const hasStore = req.cookies.get('store_code');
   if (hasStore) return NextResponse.next();
 
-  // Detect country from Vercel headers
-  const countryCode = (req.headers.get('x-vercel-ip-country') || 'AE').toUpperCase()
+  // Visitor country from the edge in front of the app: Vercel, or Cloudflare when
+  // proxied (Railway itself sends no geo header, so without Cloudflare this is AE).
+  const countryCode = (
+    req.headers.get('x-vercel-ip-country') ||
+    req.headers.get('cf-ipcountry') ||
+    req.headers.get('x-country-code') ||
+    'AE'
+  ).toUpperCase()
 
   // Strict check: only auto-map the 6 GCC countries, otherwise default to UAE (AED)
   const storeCode = countryToStore[countryCode] || 'UAE'
@@ -283,7 +289,7 @@ function applyCorsHeaders(res: NextResponse, req: NextRequest): NextResponse {
 // Matcher configuration for Next.js middleware
 export const config = {
   matcher: [
-    '/((?!api/auth|api/feed/google|api/feed/meta|_next/static|_next/image|favicon.ico|public|images|icons|fonts).*)',
+    '/((?!api/auth|api/feed/google|api/feed/meta|api/media|_next/static|_next/image|favicon.ico|public|images|icons|fonts).*)',
     '/ueadmin/:path*',
   ],
 };

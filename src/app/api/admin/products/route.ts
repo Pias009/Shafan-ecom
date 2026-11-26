@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
-import { uploadFromUrl } from '@/lib/cloudinary';
+import { uploadFromUrl } from '@/lib/storage';
 import { getAdminApiSession, getAdminStoreAccess } from '@/lib/admin-session';
 import { SUPPORTED_COUNTRIES, isValidCountryCode, getCurrencyForCountry } from '@/lib/countries';
 import { revalidatePath } from 'next/cache';

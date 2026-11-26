@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { couponPaymentMethodError } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
 import { TabbyService, TabbyRegion, TabbyCurrency } from "@/services/payments/tabby";
 import type { PendingCheckoutItemSnapshot } from "@/services/checkout/pending-checkout";
@@ -48,6 +49,12 @@ export async function POST(request: NextRequest) {
 
     if (!pendingCheckout) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // A coupon limited to other payment methods can't be paid with tabby.
+    const couponMethodError = await couponPaymentMethodError(pendingCheckout.discountId, "tabby");
+    if (couponMethodError) {
+      return NextResponse.json({ error: couponMethodError, couponError: true }, { status: 400 });
     }
 
     // Reopen a cancelled/declined earlier attempt; only a paid checkout is final.

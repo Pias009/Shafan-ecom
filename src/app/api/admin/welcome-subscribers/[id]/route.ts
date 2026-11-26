@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-// DELETE /api/admin/welcome-subscribers/[id] - Remove a footer sign-up.
-// The address can then sign up again and will be emailed the current welcome code;
-// past coupon redemptions are untouched, so a used code stays used.
+// DELETE /api/admin/welcome-subscribers/[id] - Remove a footer sign-up from the list.
+// Soft delete: the row keeps emailSentAt, so the welcome code is still never emailed
+// to that inbox a second time if it signs up again (strict once-per-inbox rule).
 export async function DELETE(_req: NextRequest, { params }: Params) {
   const session = await getAdminApiSession();
   if (!session) {
@@ -21,7 +21,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   }
 
   try {
-    await prisma.newsletterSubscriber.delete({ where: { id } });
+    await prisma.newsletterSubscriber.update({ where: { id }, data: { deletedAt: new Date() } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting welcome subscriber:", error);

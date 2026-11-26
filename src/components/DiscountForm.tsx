@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { X, Search, Check, Loader2, ChevronDown } from "lucide-react";
 import { PopupBannerFields, popupBannerError } from "@/components/admin/PopupBannerFields";
+import { couponMethodsLabel, PAYMENT_METHOD_LABELS } from "@/lib/coupon-math";
 
 interface Category {
   id: string;
@@ -30,12 +31,17 @@ interface DiscountFormData {
   discountType: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_SHIPPING";
   value: number;
   maxLimitAmount?: number;
-  countryMaxLimits: Record<string, number>;
+  /** Per-country inputs (strings while editing), each in that country's currency. */
+  countryValues: Record<string, string>;
+  countryMinOrders: Record<string, string>;
+  countryMaxLimits: Record<string, string>;
   applyToAll: boolean;
   productIds: string[];
   categoryIds: string[];
   /** Whole brands. Individual products picked inside a brand go in productIds. */
   brandIds: string[];
+  /** Checkout payment methods the code works with (empty = any). */
+  paymentMethods: string[];
   countries: string[];
   minimumOrderValue?: number;
   startDate: string;
@@ -52,19 +58,37 @@ interface DiscountFormData {
   popupLink: string;
 }
 
+type CountryAmounts = Record<string, number> | null | undefined;
+
 interface DiscountFormProps {
-  initialData?: Partial<DiscountFormData> & { id?: string };
+  initialData?: Partial<Omit<DiscountFormData, "countryValues" | "countryMinOrders" | "countryMaxLimits">> & {
+    id?: string;
+    countryValues?: CountryAmounts;
+    countryMinOrders?: CountryAmounts;
+    countryMaxLimits?: CountryAmounts;
+  };
   isEditing?: boolean;
 }
 
 const COUNTRIES = [
-  { code: "AE", name: "United Arab Emirates" },
-  { code: "KW", name: "Kuwait" },
-  { code: "BH", name: "Bahrain" },
-  { code: "SA", name: "Saudi Arabia" },
-  { code: "OM", name: "Oman" },
-  { code: "QA", name: "Qatar" },
+  { code: "AE", name: "United Arab Emirates", currency: "AED", step: "0.01" },
+  { code: "KW", name: "Kuwait", currency: "KWD", step: "0.001" },
+  { code: "BH", name: "Bahrain", currency: "BHD", step: "0.001" },
+  { code: "SA", name: "Saudi Arabia", currency: "SAR", step: "0.01" },
+  { code: "OM", name: "Oman", currency: "OMR", step: "0.001" },
+  { code: "QA", name: "Qatar", currency: "QAR", step: "0.01" },
 ];
+
+// One input per country, prefilled from the saved per-country value or, for
+// coupons saved before per-country settings existed, the old single value.
+function initCountryInputs(saved: CountryAmounts, fallback?: number | null): Record<string, string> {
+  return Object.fromEntries(
+    COUNTRIES.map((c) => {
+      const v = saved?.[c.code] ?? (fallback ? fallback : null);
+      return [c.code, v ? String(v) : ""];
+    })
+  );
+}
 
 export function DiscountForm({ initialData, isEditing = false }: DiscountFormProps) {
   const router = useRouter();
@@ -86,11 +110,14 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
     discountType: (initialData?.discountType as any) || "PERCENTAGE",
     value: initialData?.value || 0,
     maxLimitAmount: initialData?.maxLimitAmount,
-    countryMaxLimits: (initialData?.countryMaxLimits as Record<string, number>) || {},
+    countryValues: initCountryInputs(initialData?.countryValues, initialData?.value),
+    countryMinOrders: initCountryInputs(initialData?.countryMinOrders, initialData?.minimumOrderValue),
+    countryMaxLimits: initCountryInputs(initialData?.countryMaxLimits, initialData?.maxLimitAmount),
     applyToAll: initialData?.applyToAll || false,
     productIds: initialData?.productIds || [],
     categoryIds: initialData?.categoryIds || [],
     brandIds: initialData?.brandIds || [],
+    paymentMethods: initialData?.paymentMethods || [],
     countries: initialData?.countries || COUNTRIES.map((c) => c.code),
     minimumOrderValue: initialData?.minimumOrderValue,
     startDate: initialData?.startDate || "",
@@ -268,6 +295,42 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
     return brands.filter((b) => !query || b.name.toLowerCase().includes(query));
   }, [brands, searchBrand]);
 
+  // Per-country maps hold only the countries that are on; the single legacy
+  // fields become fallbacks (value = first country's value for list labels).
+  const buildPayload = () => {
+    const pick = (rec: Record<string, string>) =>
+      Object.fromEntries(
+        form.countries.filter((c) => Number(rec[c]) > 0).map((c) => [c, Number(rec[c])])
+      );
+    const countryValues = form.discountType === "FREE_SHIPPING" ? {} : pick(form.countryValues);
+    const firstCountry = COUNTRIES.find((c) => form.countries.includes(c.code))?.code;
+    return {
+      ...form,
+      value: firstCountry ? countryValues[firstCountry] || 0 : 0,
+      countryValues,
+      countryMinOrders: pick(form.countryMinOrders),
+      countryMaxLimits: pick(form.countryMaxLimits),
+      minimumOrderValue: null,
+      maxLimitAmount: null,
+    };
+  };
+
+  const [bulk, setBulk] = useState({ value: "", min: "", cap: "" });
+  const applyBulk = () => {
+    setForm((prev) => {
+      const fill = (rec: Record<string, string>, v: string) =>
+        v === "" ? rec : { ...rec, ...Object.fromEntries(prev.countries.map((c) => [c, v])) };
+      return {
+        ...prev,
+        countryValues: fill(prev.countryValues, bulk.value),
+        countryMinOrders: fill(prev.countryMinOrders, bulk.min),
+        countryMaxLimits: fill(prev.countryMaxLimits, bulk.cap),
+      };
+    });
+  };
+  const setCountryInput = (field: "countryValues" | "countryMinOrders" | "countryMaxLimits", code: string, v: string) =>
+    setForm((prev) => ({ ...prev, [field]: { ...prev[field], [code]: v } }));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -279,19 +342,24 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         return;
       }
 
-      if (form.value <= 0) {
-        toast.error("Discount value must be greater than 0");
-        return;
-      }
-
-      if (form.discountType === "PERCENTAGE" && form.value > 100) {
-        toast.error("Percentage cannot exceed 100");
-        return;
-      }
-
       if (form.countries.length === 0) {
-        toast.error("Please select at least one country");
+        toast.error("Turn on at least one country");
         return;
+      }
+
+      const enabledCountries = COUNTRIES.filter((c) => form.countries.includes(c.code));
+      if (form.discountType !== "FREE_SHIPPING") {
+        for (const c of enabledCountries) {
+          const v = Number(form.countryValues[c.code]);
+          if (!(v > 0)) {
+            toast.error(`Enter the discount for ${c.name} (${c.currency}), or turn that country off`);
+            return;
+          }
+          if (form.discountType === "PERCENTAGE" && v > 100) {
+            toast.error(`${c.name}: percentage cannot exceed 100`);
+            return;
+          }
+        }
       }
 
       if (
@@ -321,7 +389,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify(buildPayload()),
       });
 
       if (!res.ok) {
@@ -391,100 +459,134 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       <div className="bg-white rounded-lg shadow p-6 space-y-4">
         <h2 className="text-lg font-semibold text-gray-900">Discount Settings</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Discount Type *
-            </label>
-            <select
-              value={form.discountType}
-              onChange={(e) => handleInputChange("discountType", e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="PERCENTAGE">Percentage (%)</option>
-              <option value="FIXED_AMOUNT">Fixed Amount ($)</option>
-              <option value="FREE_SHIPPING">Free Shipping</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Value *
-            </label>
-            <input
-              type="number"
-              min="0"
-              max={form.discountType === "PERCENTAGE" ? 100 : undefined}
-              step={form.discountType === "PERCENTAGE" ? 1 : 0.01}
-              value={isNaN(form.value) ? "" : form.value}
-              onChange={(e) => {
-                const val = e.target.value === "" ? 0 : parseFloat(e.target.value);
-                handleInputChange("value", val);
-              }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="0"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Min Order Value (cents, optional)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={form.minimumOrderValue ?? ""}
-              onChange={(e) => handleInputChange("minimumOrderValue", e.target.value ? parseInt(e.target.value) : undefined)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="0"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-900 mb-2 flex items-center gap-2">
-              Fixed Discount Limit (Manual) - Hard Ceiling
-              <span className="text-xs text-red-600 font-medium">(This is the absolute maximum discount allowed)</span>
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.maxLimitAmount ?? ""}
-              onChange={(e) => handleInputChange("maxLimitAmount", e.target.value ? parseFloat(e.target.value) : undefined)}
-              className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 bg-red-50"
-              placeholder="No cap - leave empty for unlimited"
-              title="This is the HARD CEILING - the discount will NEVER exceed this value"
-            />
-          </div>
+        <div className="max-w-xs">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Discount Type *</label>
+          <select
+            value={form.discountType}
+            onChange={(e) => handleInputChange("discountType", e.target.value)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="PERCENTAGE">Percentage (%)</option>
+            <option value="FIXED_AMOUNT">Fixed amount (per country currency)</option>
+            <option value="FREE_SHIPPING">Free Shipping</option>
+          </select>
         </div>
 
-        {/* Country-specific Max Discount Caps */}
-        <div className="mt-6 p-4 bg-red-50 rounded-lg border border-red-200">
-          <label className="block text-sm font-bold text-red-900 mb-3 flex items-center gap-2">
-            Fixed Discount Limit (Manual) by Country
-            <span className="text-xs text-red-700 font-medium">(Optional - override global cap per country)</span>
-          </label>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {COUNTRIES.map((country) => (
-              <div key={country.code} className="border border-red-200 rounded-lg p-3 bg-white">
-                <div className="text-xs font-bold text-red-800 mb-2">{country.name}</div>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.countryMaxLimits[country.code] ?? ""}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? undefined : parseFloat(e.target.value);
-                    handleInputChange("countryMaxLimits", {
-                      ...form.countryMaxLimits,
-                      [country.code]: val
-                    });
-                  }}
-                  className="w-full px-2 py-1.5 text-sm border border-red-300 rounded focus:outline-none focus:ring-1 focus:ring-red-500"
-                  placeholder="No cap"
-                />
-              </div>
-            ))}
+        {/* Per-country settings */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="block text-sm font-semibold text-gray-900">Countries &amp; amounts</span>
+              <span className="block text-xs text-gray-500">
+                Set each country separately, in its own currency. Turn a country off to not offer the code there.
+              </span>
+            </div>
+            <button type="button" onClick={handleSelectAllCountries} className="text-sm text-blue-600 hover:text-blue-800 shrink-0">
+              {form.countries.length === COUNTRIES.length ? "Turn all off" : "Turn all on"}
+            </button>
+          </div>
+
+          <div className="overflow-x-auto border border-gray-200 rounded-lg">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold">Country</th>
+                  {form.discountType !== "FREE_SHIPPING" && (
+                    <th className="px-3 py-2 text-left font-semibold">
+                      {form.discountType === "PERCENTAGE" ? "Discount (%) *" : "Amount off *"}
+                    </th>
+                  )}
+                  <th className="px-3 py-2 text-left font-semibold">Min order (optional)</th>
+                  {form.discountType !== "FREE_SHIPPING" && (
+                    <th className="px-3 py-2 text-left font-semibold">Max discount (optional)</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {/* Fill-all helper */}
+                <tr className="bg-blue-50/50">
+                  <td className="px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={applyBulk}
+                      className="text-xs font-semibold text-blue-700 hover:underline"
+                      title="Copy these values into every country that is on"
+                    >
+                      Copy to all countries →
+                    </button>
+                  </td>
+                  {form.discountType !== "FREE_SHIPPING" && (
+                    <td className="px-3 py-2">
+                      <input
+                        type="number" min="0" step="any" value={bulk.value}
+                        onChange={(e) => setBulk((b) => ({ ...b, value: e.target.value }))}
+                        placeholder={form.discountType === "PERCENTAGE" ? "e.g. 15" : "same number for all"}
+                        className="w-full px-2 py-1.5 border border-blue-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white"
+                      />
+                    </td>
+                  )}
+                  <td className="px-3 py-2">
+                    <input
+                      type="number" min="0" step="any" value={bulk.min}
+                      onChange={(e) => setBulk((b) => ({ ...b, min: e.target.value }))}
+                      placeholder="—"
+                      className="w-full px-2 py-1.5 border border-blue-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white"
+                    />
+                  </td>
+                  {form.discountType !== "FREE_SHIPPING" && (
+                    <td className="px-3 py-2">
+                      <input
+                        type="number" min="0" step="any" value={bulk.cap}
+                        onChange={(e) => setBulk((b) => ({ ...b, cap: e.target.value }))}
+                        placeholder="—"
+                        className="w-full px-2 py-1.5 border border-blue-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white"
+                      />
+                    </td>
+                  )}
+                </tr>
+
+                {COUNTRIES.map((c) => {
+                  const on = form.countries.includes(c.code);
+                  const cell = (field: "countryValues" | "countryMinOrders" | "countryMaxLimits", placeholder: string, suffix: string) => (
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0"
+                          step={field === "countryValues" && form.discountType === "PERCENTAGE" ? "1" : c.step}
+                          max={field === "countryValues" && form.discountType === "PERCENTAGE" ? 100 : undefined}
+                          disabled={!on}
+                          value={form[field][c.code] ?? ""}
+                          onChange={(e) => setCountryInput(field, c.code, e.target.value)}
+                          placeholder={placeholder}
+                          className="w-full px-2 py-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-300"
+                        />
+                        <span className={`text-[11px] font-semibold w-8 shrink-0 ${on ? "text-gray-500" : "text-gray-300"}`}>{suffix}</span>
+                      </div>
+                    </td>
+                  );
+                  return (
+                    <tr key={c.code} className={on ? "" : "bg-gray-50/70"}>
+                      <td className="px-3 py-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => handleCountryToggle(c.code)}
+                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                          />
+                          <span className={`font-medium ${on ? "text-gray-900" : "text-gray-400"}`}>{c.name}</span>
+                        </label>
+                      </td>
+                      {form.discountType !== "FREE_SHIPPING" &&
+                        cell("countryValues", form.discountType === "PERCENTAGE" ? "e.g. 15" : "e.g. 20", form.discountType === "PERCENTAGE" ? "%" : c.currency)}
+                      {cell("countryMinOrders", "None", c.currency)}
+                      {form.discountType !== "FREE_SHIPPING" && cell("countryMaxLimits", "No cap", c.currency)}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -545,6 +647,47 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         </div>
       </div>
 
+      {/* Payment methods */}
+      <div className="bg-white rounded-lg shadow p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Payment Methods</h2>
+          <p className="text-sm text-gray-500">
+            Make this a payment-method offer, e.g. a code that only works with Tabby or Tamara. Leave all unticked to allow every method.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => {
+            const on = form.paymentMethods.includes(key);
+            return (
+              <label
+                key={key}
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition ${
+                  on ? "border-blue-600 bg-blue-50" : "border-gray-200 hover:border-gray-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      paymentMethods: on ? prev.paymentMethods.filter((m) => m !== key) : [...prev.paymentMethods, key],
+                    }))
+                  }
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-sm font-medium text-gray-800">{label}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-gray-500">
+          {form.paymentMethods.length === 0
+            ? "Works with every payment method."
+            : `Only works when the customer pays with ${couponMethodsLabel(form.paymentMethods)}. Checkout shows this and won't let them use it with another method.`}
+        </p>
+      </div>
+
       {/* Date Settings */}
       <div className="bg-white rounded-lg shadow p-6 space-y-4">
         <h2 className="text-lg font-semibold text-gray-900">Validity Period</h2>
@@ -573,36 +716,6 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-        </div>
-      </div>
-
-      {/* Country Selection */}
-      <div className="bg-white rounded-lg shadow p-6 space-y-4">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Target Countries</h2>
-          <button
-            type="button"
-            onClick={handleSelectAllCountries}
-            className="text-sm text-blue-600 hover:text-blue-800"
-          >
-            {form.countries.length === COUNTRIES.length ? "Deselect All" : "Select All"}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {COUNTRIES.map((country) => (
-            <label key={country.code} className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.countries.includes(country.code)}
-                onChange={() => handleCountryToggle(country.code)}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
-              />
-              <span className="text-sm text-gray-700">
-                {country.name} ({country.code})
-              </span>
-            </label>
-          ))}
         </div>
       </div>
 

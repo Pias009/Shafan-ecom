@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
 import { parsePopupInput, popupChanged } from "@/lib/popup-banner";
+import { cleanCountryAmounts, cleanPaymentMethods } from "@/lib/coupon";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { revalidateOfferSurfaces } from "@/lib/revalidate-offers";
 
@@ -215,7 +217,18 @@ export async function PUT(
     if (discountType !== undefined) updateData.discountType = discountType;
     if (value !== undefined) updateData.value = value;
     if (maxLimitAmount !== undefined) updateData.maxLimitAmount = maxLimitAmount;
-    if (countryMaxLimits !== undefined) updateData.countryMaxLimits = Object.keys(countryMaxLimits).length > 0 ? countryMaxLimits : null;
+    // Per-country amounts; null clears (Prisma.DbNull for a Json field).
+    if (countryMaxLimits !== undefined) updateData.countryMaxLimits = cleanCountryAmounts(countryMaxLimits) ?? Prisma.DbNull;
+    if (body.countryValues !== undefined) {
+      const countryValues = cleanCountryAmounts(body.countryValues);
+      const typeToUse = discountType || existingDiscount.discountType;
+      if (typeToUse === "PERCENTAGE" && countryValues && Object.values(countryValues).some((v) => v > 100)) {
+        return NextResponse.json({ error: "A country's percentage cannot exceed 100" }, { status: 400 });
+      }
+      updateData.countryValues = countryValues ?? Prisma.DbNull;
+    }
+    if (body.paymentMethods !== undefined) updateData.paymentMethods = cleanPaymentMethods(body.paymentMethods);
+    if (body.countryMinOrders !== undefined) updateData.countryMinOrders = cleanCountryAmounts(body.countryMinOrders) ?? Prisma.DbNull;
     if (applyToAll !== undefined) updateData.applyToAll = applyToAll;
     if (minimumOrderValue !== undefined) updateData.minimumOrderValue = minimumOrderValue;
     if (startDateObj !== undefined) updateData.startDate = startDateObj;

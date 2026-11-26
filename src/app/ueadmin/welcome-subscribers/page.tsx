@@ -149,8 +149,8 @@ export default function WelcomeSubscribersPage() {
           <div className="bg-white rounded-lg max-w-sm w-full p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Delete Sign-up?</h3>
             <p className="text-gray-600 mb-6">
-              {deleteTarget.email} will be removed from this list and can sign up again. If they already used the
-              code, it stays used.
+              {deleteTarget.email} will be removed from this list. The welcome code is still never emailed to this
+              address again, and a used code stays used.
             </p>
             <div className="flex gap-3 justify-end">
               <button

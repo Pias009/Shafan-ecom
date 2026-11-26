@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { countCustomerDiscountUses } from "@/lib/discount-usage";
+import { countCustomerDiscountUses, type CustomerIdentity } from "@/lib/discount-usage";
 
 // AppSettings key holding { code } of the coupon given out by the footer
 // "Claim 10%" sign-up and shown on the account dashboard. Admin picks it on
@@ -55,8 +55,8 @@ export function welcomeOfferLabel(offer: Pick<WelcomeOffer, "discountType" | "va
 }
 
 // Whether this customer has already redeemed the welcome coupon (mirrors the per-user check in create-order).
-export async function hasUsedWelcomeOffer(offer: WelcomeOffer, who: { userId?: string | null; email?: string | null }) {
-  if (!who.userId && !who.email) return false;
+export async function hasUsedWelcomeOffer(offer: WelcomeOffer, who: CustomerIdentity) {
+  if (!who.userId && !who.email && !who.emails?.some(Boolean)) return false;
   const used = await countCustomerDiscountUses(offer.id, who);
   return used >= (offer.maxUsesPerUser || 1);
 }

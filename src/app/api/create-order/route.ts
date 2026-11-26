@@ -129,7 +129,8 @@ async function applyDiscount(
   countryCode: string,
   lines: CouponLine[],
   userId?: string,
-  userEmail?: string
+  userEmails: (string | null | undefined)[] = [],
+  paymentMethod?: string | null
 ): Promise<{ discount: number; freeShipping: boolean; discountCodeUsed?: string; error?: string; usageLimitReached?: boolean }> {
   if (!couponCode) return { discount: 0, freeShipping: false };
 
@@ -139,7 +140,8 @@ async function applyDiscount(
       country: countryCode,
       productIds: lines.map((l) => l.productId),
       userId,
-      email: userEmail,
+      emails: userEmails,
+      paymentMethod,
     });
     if (!resolved.ok) {
       console.warn(`Coupon ${couponCode} rejected: ${resolved.error}`);
@@ -510,7 +512,10 @@ export async function POST(req: Request) {
           countryCode,
           orderItemsData.map((item) => ({ productId: item.productId, lineTotal: item.unitPrice * item.quantity })),
           session?.user?.id || undefined,
-          session?.user?.email || billing?.email || shipping?.email || undefined
+          // Account, billing and shipping emails all count toward once-per-customer limits
+          [session?.user?.email, billing?.email, shipping?.email],
+          // A code limited to certain payment methods is rejected for the others
+          payment_method || null
         );
         // Never charge a different amount than the cart showed: if the code no
         // longer applies (expired, cart changed, limit hit), stop and say why.

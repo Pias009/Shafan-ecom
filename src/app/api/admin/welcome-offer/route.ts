@@ -19,7 +19,7 @@ export async function GET() {
       select: { code: true, name: true, discountType: true, value: true },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.newsletterSubscriber.count(),
+    prisma.newsletterSubscriber.count({ where: { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } }),
   ]);
 
   return NextResponse.json({ code, coupons, subscribers });

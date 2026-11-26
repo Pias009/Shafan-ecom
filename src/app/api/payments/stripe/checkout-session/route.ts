@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { couponPaymentMethodError } from "@/lib/coupon";
 import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { reopenPendingCheckoutForRetry } from "@/services/checkout/pending-checkout";
@@ -17,6 +18,12 @@ export async function POST(req: Request) {
 
     if (!pendingCheckout) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // A coupon limited to other payment methods can't be paid with stripe.
+    const couponMethodError = await couponPaymentMethodError(pendingCheckout.discountId, "stripe");
+    if (couponMethodError) {
+      return NextResponse.json({ error: couponMethodError, couponError: true }, { status: 400 });
     }
 
     // Reopen a cancelled earlier attempt; only a paid checkout is final.

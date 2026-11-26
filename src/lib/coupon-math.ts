@@ -14,6 +14,25 @@ export interface CouponRule {
   minOrder: number | null;
   /** Cart products the code covers; null = the whole cart. */
   eligibleProductIds: string[] | null;
+  /** Payment methods the code works with; null/empty = any. */
+  paymentMethods?: string[] | null;
+}
+
+// Checkout payment method keys (as sent to /api/create-order) and their labels.
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  stripe: "Card / Apple Pay / Google Pay",
+  tabby: "Tabby",
+  tamara: "Tamara",
+  cod: "Cash on Delivery",
+};
+
+export function couponAllowsMethod(rule: Pick<CouponRule, "paymentMethods">, method: string | null | undefined): boolean {
+  if (!rule.paymentMethods?.length) return true;
+  return !!method && rule.paymentMethods.includes(method);
+}
+
+export function couponMethodsLabel(methods: string[] | null | undefined): string {
+  return (methods || []).map((m) => PAYMENT_METHOD_LABELS[m] || m).join(" or ");
 }
 
 export interface CouponLine {

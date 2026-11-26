@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { couponPaymentMethodError } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { createAramexShipment } from "@/lib/shipping/aramex";
@@ -29,6 +30,12 @@ export async function POST(req: Request) {
 
     if (!pendingCheckout) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // A coupon limited to other payment methods can't be paid with cod.
+    const couponMethodError = await couponPaymentMethodError(pendingCheckout.discountId, "cod");
+    if (couponMethodError) {
+      return NextResponse.json({ error: couponMethodError, couponError: true }, { status: 400 });
     }
 
     // This is the moment a COD order becomes real: promote the snapshot into

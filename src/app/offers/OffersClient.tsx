@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   List,
   Gift,
+  ChevronUp,
 } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductQuickViewModal } from "@/components/ProductQuickViewModal";
@@ -45,6 +46,8 @@ interface OfferSection {
   id: string;
   title: string;
   subtitle: string | null;
+  /** The section's own coupon (only products in this section), while live. */
+  coupon?: { code: string; countries: string[] } | null;
   products: any[];
 }
 
@@ -192,6 +195,22 @@ export function OffersClient({
   const visibleOfferSections = offerSections.filter(
     (section) => !_hasHydrated || section.products.some((p: any) => hasValidPrice(p, selectedCountry))
   );
+
+  // Each curated section shows one row (2 / 3 / 4 cards by breakpoint) until "See All".
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  function toggleSection(id: string, collapseFromEnd = false) {
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    // Collapsing from the bottom would leave the visitor far below the section — bring its header back.
+    if (collapseFromEnd) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`offer-section-${id}`)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    }
+  }
 
   function addToCart(product: any) {
     const cartItem = {
@@ -623,41 +642,109 @@ export function OffersClient({
             </div>
           )}
 
-          {/* Admin-curated Offer Sections */}
-          {visibleOfferSections.map((section) => (
-            <div key={section.id} className="mb-8 sm:mb-14">
-              <div className="flex items-center justify-between mb-2.5 sm:mb-5">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <div className="w-8 h-8 sm:w-11 sm:h-11 bg-pink-100 rounded-xl sm:rounded-2xl flex items-center justify-center text-[#890754] shadow-xs shrink-0">
-                    <Gift size={18} className="sm:w-5 sm:h-5" />
+          {/* Admin-curated Offer Sections — one row each, "See All" expands */}
+          {visibleOfferSections.map((section) => {
+            // Unpriced products render nothing, so drop them before counting the first row.
+            const products = _hasHydrated
+              ? section.products.filter((p: any) => hasValidPrice(p, selectedCountry))
+              : section.products;
+            const isExpanded = expandedSections.has(section.id);
+            const count = products.length;
+            // One row = 2 cards on phones, 3 on md, 4 on lg (matches the grid below).
+            const seeAllVisibility = count <= 2 ? null : count === 3 ? "md:hidden" : count === 4 ? "lg:hidden" : "";
+            const rowClass = (i: number) =>
+              isExpanded || i < 2 ? "" : i === 2 ? "hidden md:block" : i === 3 ? "hidden lg:block" : "hidden";
+            const sectionCode =
+              section.coupon &&
+              (!section.coupon.countries?.length || !_hasHydrated || section.coupon.countries.includes(selectedCountry))
+                ? section.coupon.code
+                : null;
+
+            return (
+              <div key={section.id} id={`offer-section-${section.id}`} className="mb-8 sm:mb-14 scroll-mt-28">
+                <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-5">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <div className="w-8 h-8 sm:w-11 sm:h-11 bg-pink-100 rounded-xl sm:rounded-2xl flex items-center justify-center text-[#890754] shadow-xs shrink-0">
+                      <Gift size={18} className="sm:w-5 sm:h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-base sm:text-2xl font-black uppercase tracking-tight text-slate-900">
+                        {section.title}
+                      </h2>
+                      {section.subtitle && (
+                        <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                          {section.subtitle}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-base sm:text-2xl font-black uppercase tracking-tight text-slate-900">
-                      {section.title}
-                    </h2>
-                    {section.subtitle && (
-                      <p className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        {section.subtitle}
-                      </p>
-                    )}
+
+                  <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                  {sectionCode && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(sectionCode)}
+                      title="Copy code — applies to the products in this section"
+                      aria-label={`Copy code ${sectionCode}`}
+                      className="group inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#890754]/50 bg-pink-50 pl-2.5 pr-1 py-1 transition-all hover:border-[#890754] active:scale-95"
+                    >
+                      <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-slate-500">Code</span>
+                      <span className="font-mono text-[11px] sm:text-sm font-black tracking-wider text-[#890754]">{sectionCode}</span>
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-white transition-colors ${
+                          copiedCode === sectionCode ? "bg-emerald-600" : "bg-[#890754] group-hover:bg-[#6c0542]"
+                        }`}
+                      >
+                        {copiedCode === sectionCode ? <Check size={12} className="stroke-[3]" /> : <Copy size={12} />}
+                      </span>
+                    </button>
+                  )}
+                  {seeAllVisibility !== null && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(section.id)}
+                      aria-expanded={isExpanded}
+                      aria-controls={`offer-section-grid-${section.id}`}
+                      className={`see-all-cta see-all-cta--light inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] sm:text-xs font-black uppercase tracking-wider text-[#890754] hover:text-[#540434] transition-colors active:scale-95 ${seeAllVisibility}`}
+                    >
+                      <span>{isExpanded ? "Show Less" : `See All (${count})`}</span>
+                      {isExpanded ? <ChevronUp size={13} aria-hidden /> : <ArrowRight size={13} aria-hidden />}
+                    </button>
+                  )}
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6">
-                {section.products.map((product: any) => (
-                  <div key={product.id} className="w-full">
-                    <ProductCard
-                      product={product}
-                      onQuickView={(p) => setQuickView(p)}
-                      onAddToCart={(p) => addToCart(p)}
-                      onOrderNow={(p) => orderNow(p)}
-                    />
+                <div
+                  id={`offer-section-grid-${section.id}`}
+                  className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6"
+                >
+                  {products.map((product: any, i: number) => (
+                    <div key={product.id} className={`w-full ${rowClass(i)}`}>
+                      <ProductCard
+                        product={product}
+                        onQuickView={(p) => setQuickView(p)}
+                        onAddToCart={(p) => addToCart(p)}
+                        onOrderNow={(p) => orderNow(p)}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {isExpanded && (
+                  <div className="mt-5 sm:mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(section.id, true)}
+                      aria-controls={`offer-section-grid-${section.id}`}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#890754] bg-white px-6 text-[11px] sm:text-xs font-black uppercase tracking-widest text-[#890754] shadow-sm transition hover:bg-[#890754] hover:text-white active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#890754]"
+                    >
+                      <ChevronUp size={16} aria-hidden /> Collapse
+                    </button>
                   </div>
-                ))}
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
 
         </div>
       </section>

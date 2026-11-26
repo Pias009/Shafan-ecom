@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// Railway health check (and uptime monitors): must hit the database live, never a cached response.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
-    console.log("Health check - trying to connect...");
-    console.log("DATABASE_URL exists:", !!process.env.DATABASE_URL);
-    console.log("DATABASE_URL prefix:", process.env.DATABASE_URL?.substring(0, 30));
-    
     const count = await prisma.product.count();
     const users = await prisma.user.count();
     

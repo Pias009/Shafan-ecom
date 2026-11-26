@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getAdminApiSession } from '@/lib/admin-session';
 import { z } from 'zod';
-import { uploadFromUrl } from '@/lib/cloudinary';
+import { uploadFromUrl } from '@/lib/storage';
 
 const BulkDeleteSchema = z.object({
   ids: z.array(z.string()).min(1, { message: "At least one ID is required" })

@@ -64,7 +64,7 @@ type LiveCheck = {
 
 // Date window checked in JS: Mongo stores blank dates as absent, which
 // Prisma's `{ startDate: null }` filter does not match.
-function isLiveFor(d: LiveCheck, country: string, now: Date): boolean {
+export function isLiveFor(d: LiveCheck, country: string, now: Date): boolean {
   return (
     !!d.active &&
     d.status === "ACTIVE" &&

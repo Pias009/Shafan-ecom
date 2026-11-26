@@ -87,6 +87,26 @@ export default async function OffersPage() {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     });
     const sectionProductIds = Array.from(new Set(sections.flatMap((s) => s.productIds)));
+    // Each section's own coupon code, while it is live (country is checked on the client).
+    const sectionDiscountIds = sections.map((s) => s.discountId).filter((id): id is string => !!id);
+    const nowForCodes = new Date();
+    const sectionCodes = new Map(
+      (sectionDiscountIds.length
+        ? await prisma.discount.findMany({
+            where: { id: { in: sectionDiscountIds }, active: true, status: "ACTIVE" },
+            select: { id: true, code: true, countries: true, startDate: true, endDate: true, maxUses: true, uses: true },
+          })
+        : []
+      )
+        .filter(
+          (d) =>
+            d.code &&
+            (!d.startDate || d.startDate <= nowForCodes) &&
+            (!d.endDate || d.endDate >= nowForCodes) &&
+            !(d.maxUses && d.uses >= d.maxUses)
+        )
+        .map((d) => [d.id, { code: d.code as string, countries: d.countries }])
+    );
     const sectionProducts = sectionProductIds.length
       ? await prisma.product.findMany({
           where: { id: { in: sectionProductIds }, active: true },
@@ -118,6 +138,7 @@ export default async function OffersPage() {
         id: s.id,
         title: s.title,
         subtitle: s.subtitle,
+        coupon: (s.discountId && sectionCodes.get(s.discountId)) || null,
         products: s.productIds.map((id) => productById.get(id)).filter(Boolean),
       }))
       .filter((s) => s.products.length > 0);

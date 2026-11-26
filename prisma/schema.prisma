@@ -620,8 +620,12 @@ model NewsletterSubscriber {
   userId      String?   @db.ObjectId
   welcomeCode String?
   emailSentAt DateTime?
+  emailKey    String? // normalised inbox (see src/lib/email-key.ts) — one welcome email per inbox
+  deletedAt   DateTime? // admin "delete" hides the sign-up but keeps the sent record
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([emailKey])
 }
 
 model Discount {
@@ -638,6 +642,7 @@ model Discount {
   // Application scope
   applyToAll        Boolean @default(false)
   brandIds          String[] @db.ObjectId // Whole brands this code covers (individual products live in productDiscounts)
+  paymentMethods    String[] // Only valid with these: stripe | tabby | tamara | cod (empty = any method)
   minimumOrderValue Float? // Minimum order amount
 
   // Validity
@@ -651,8 +656,11 @@ model Discount {
   maxUsesPerUser    Int?    // Max times a single user can use this coupon
   maxUsesPerOrder   Int?    // Max times this coupon can be used in single order (usually 1)
 
-  // Country-specific discount caps
-  countryMaxLimits Json? // JSON: { "AE": 50, "KW": 10, "KW": 15 } - max discount per country in that currency
+  // Per-country settings, each in that country's currency; a missing country
+  // falls back to value / minimumOrderValue / maxLimitAmount.
+  countryValues    Json? // { "AE": 20, "KW": 2 } - % or amount off per country
+  countryMinOrders Json? // { "AE": 100, "KW": 8 } - minimum order per country
+  countryMaxLimits Json? // { "AE": 50, "KW": 4 } - max discount per country
 
   // Site-wide popup banner (one full image, shown once per visitor)
   popupEnabled   Boolean   @default(false)
@@ -724,8 +732,10 @@ model DiscountUsage {
   discount Discount @relation(fields: [discountId], references: [id])
   user     User?    @relation(fields: [userId], references: [id])
   order    Order?   @relation(fields: [orderId], references: [id])
+  emailKey String? // normalised inbox, so Gmail dot/+tag variants count as one customer
 
   @@index([discountId])
+  @@index([discountId, emailKey])
   @@index([userId])
   @@index([orderId])
 }

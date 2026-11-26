@@ -15,7 +15,10 @@ export async function GET(req: NextRequest) {
 
   try {
     const subscribers = await prisma.newsletterSubscriber.findMany({
-      where: search ? { email: { contains: search, mode: "insensitive" } } : {},
+      where: {
+        OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
+        ...(search ? { email: { contains: search, mode: "insensitive" as const } } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 500,
     });

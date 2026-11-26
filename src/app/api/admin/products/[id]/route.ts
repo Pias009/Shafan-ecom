@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getAdminApiSession } from '@/lib/admin-session';
 import { z } from 'zod';
-import { uploadFromUrl } from '@/lib/cloudinary';
+import { uploadFromUrl } from '@/lib/storage';
 import { revalidatePath } from 'next/cache';
 import { bustHomepageCache } from '@/lib/products';
 import { clearProductCache } from '@/lib/optimized-products';

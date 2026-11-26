@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
-import { v2 as cloudinary } from "cloudinary";
+import { storeImage } from "@/lib/storage";
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
-
+// New images go to the Railway Storage Bucket (served via /api/media), or to
+// Cloudinary when no bucket is configured. See src/lib/storage.ts.
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -35,16 +30,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "File too large (max 10MB)" }, { status: 400 });
     }
 
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    const base64 = `data:${file.type};base64,${buffer.toString("base64")}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const url = await storeImage(buffer, { contentType: file.type, folder, origin: req.nextUrl.origin });
 
-    const result = await cloudinary.uploader.upload(base64, {
-      folder: folder,
-      resource_type: "image",
-    });
-
-    return NextResponse.json({ url: result.secure_url }, { status: 201 });
+    return NextResponse.json({ url }, { status: 201 });
   } catch (error: any) {
     console.error("Upload error:", error?.message);
     return NextResponse.json({ error: error?.message || "Upload failed" }, { status: 500 });

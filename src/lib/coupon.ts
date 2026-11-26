@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { customerUsageError } from "@/lib/discount-usage";
-import type { CouponRule, CouponType } from "@/lib/coupon-math";
+import { couponMethodsLabel, PAYMENT_METHOD_LABELS, type CouponRule, type CouponType } from "@/lib/coupon-math";
 
 // Single source of truth for "is this code valid, and which cart products does
 // it cover?" — used by /api/coupons/validate (cart preview) and create-order.
@@ -17,6 +17,10 @@ export async function resolveCoupon(input: {
   productIds: string[];
   userId?: string | null;
   email?: string | null;
+  /** Billing/shipping addresses too, so a single-use code can't be reused under another email. */
+  emails?: (string | null | undefined)[];
+  /** The checkout payment method, when known; checked against the code's allowed methods. */
+  paymentMethod?: string | null;
 }): Promise<ResolvedCoupon> {
   const code = input.code.trim();
   const country = input.country.toUpperCase();
@@ -43,7 +47,7 @@ export async function resolveCoupon(input: {
     return { ok: false, error: "Coupon usage limit reached" };
   }
 
-  const usageError = await customerUsageError(discount, { userId: input.userId, email: input.email });
+  const usageError = await customerUsageError(discount, { userId: input.userId, email: input.email, emails: input.emails });
   if (usageError) return { ok: false, error: usageError, usageLimitReached: true };
 
   // Scope. A code with no products/brands/categories selected keeps its
@@ -76,8 +80,19 @@ export async function resolveCoupon(input: {
     }
   }
 
-  const countryCaps = discount.countryMaxLimits as Record<string, number> | null;
-  const maxLimit = countryCaps?.[country] || discount.maxLimitAmount || null;
+  const paymentMethods = (discount.paymentMethods || []).filter(Boolean);
+  if (paymentMethods.length && input.paymentMethod && !paymentMethods.includes(input.paymentMethod)) {
+    return { ok: false, error: `This code only works when paying with ${couponMethodsLabel(paymentMethods)}` };
+  }
+
+  // Per-country value / minimum / cap in that country's currency, else the defaults.
+  const perCountry = (json: unknown) => {
+    const v = (json as Record<string, number> | null)?.[country];
+    return typeof v === "number" && v > 0 ? v : null;
+  };
+  const maxLimit = perCountry(discount.countryMaxLimits) || discount.maxLimitAmount || null;
+  const value = perCountry(discount.countryValues) ?? discount.value;
+  const minOrder = perCountry(discount.countryMinOrders) ?? (discount.minimumOrderValue || null);
 
   return {
     ok: true,
@@ -86,10 +101,42 @@ export async function resolveCoupon(input: {
     description: discount.description,
     rule: {
       type: discount.discountType as CouponType,
-      value: discount.value,
+      value,
       maxLimit,
-      minOrder: discount.minimumOrderValue || null,
+      minOrder,
       eligibleProductIds,
+      paymentMethods: paymentMethods.length ? paymentMethods : null,
     },
   };
+}
+
+const COUPON_COUNTRIES = ["AE", "KW", "BH", "SA", "OM", "QA"];
+
+/** Keeps only positive numbers for known countries; null when nothing is set. */
+export function cleanCountryAmounts(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: Record<string, number> = {};
+  for (const [code, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(v);
+    if (COUPON_COUNTRIES.includes(code) && v !== "" && v !== null && Number.isFinite(n) && n > 0) out[code] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Keeps only known checkout payment method keys. */
+export function cleanPaymentMethods(raw: unknown): string[] {
+  return Array.isArray(raw) ? [...new Set(raw.filter((m): m is string => typeof m === "string" && m in PAYMENT_METHOD_LABELS))] : [];
+}
+
+/**
+ * Payment-session guard: the order total already includes the coupon, so a
+ * code limited to e.g. Tabby must not be paid with another method (the payment
+ * page lets the buyer switch). Returns an error message, or null when allowed.
+ */
+export async function couponPaymentMethodError(discountId: string | null | undefined, method: string): Promise<string | null> {
+  if (!discountId) return null;
+  const d = await prisma.discount.findUnique({ where: { id: discountId }, select: { code: true, paymentMethods: true } });
+  const methods = (d?.paymentMethods || []).filter(Boolean);
+  if (!methods.length || methods.includes(method)) return null;
+  return `Coupon ${d?.code || ""} only works with ${couponMethodsLabel(methods)}. Pay with ${methods.length === 1 ? "that method" : "one of those"}, or go back to the cart and remove the coupon.`;
 }

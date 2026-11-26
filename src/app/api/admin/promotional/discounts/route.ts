@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
 import { parsePopupInput } from "@/lib/popup-banner";
+import { cleanCountryAmounts, cleanPaymentMethods } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
 import { revalidateOfferSurfaces } from "@/lib/revalidate-offers";
 
@@ -201,6 +202,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const countryValues = cleanCountryAmounts(body.countryValues);
+    const countryMinOrders = cleanCountryAmounts(body.countryMinOrders);
+    if (discountType === "PERCENTAGE" && countryValues && Object.values(countryValues).some((v) => v > 100)) {
+      return NextResponse.json({ error: "A country's percentage cannot exceed 100" }, { status: 400 });
+    }
+
     // Validate value based on discount type
     if (discountType === "PERCENTAGE" && (value < 0 || value > 100)) {
       return NextResponse.json(
@@ -255,7 +262,10 @@ export async function POST(req: NextRequest) {
         discountType,
         value,
         maxLimitAmount,
-        countryMaxLimits: Object.keys(countryMaxLimits).length > 0 ? countryMaxLimits : null,
+        countryMaxLimits: cleanCountryAmounts(countryMaxLimits) ?? undefined,
+        countryValues: countryValues ?? undefined,
+        paymentMethods: cleanPaymentMethods(body.paymentMethods),
+        countryMinOrders: countryMinOrders ?? undefined,
         applyToAll,
         minimumOrderValue,
         startDate: startDateObj,

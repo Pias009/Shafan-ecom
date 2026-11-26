@@ -2,13 +2,14 @@
 
 import { memo, useState } from "react";
 import Image from "next/image";
-import { ShoppingCart, Flame, Star, Package, Check } from "lucide-react";
+import { ShoppingCart, Flame, Star, Package, Check, Tag } from "lucide-react";
 import { motion } from "framer-motion";
 import { Price } from "./Price";
 import { hasValidPrice, resolveProductPrice } from "@/lib/product-utils";
 import { useCountryStore, useCountryStoreReady } from "@/lib/country-store";
 import { getOptimizedUrl } from "@/lib/cloudinary-url";
 import { useRouter } from "next/navigation";
+import { useProductPromoCode } from "@/lib/use-product-promo-code";
 
 function isValidImageUrl(url: unknown): boolean {
   if (!url || typeof url !== "string") return false;
@@ -60,6 +61,7 @@ const ProductCardComponent = function ProductCard({
   const hasHydrated = useCountryStoreReady();
   const [justAdded, setJustAdded] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const promoCode = useProductPromoCode(product.id, hasHydrated ? selectedCountry : null);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -173,6 +175,22 @@ const ProductCardComponent = function ProductCard({
               {badge.label}
             </span>
           </div>
+
+          {/* Promo code (Top-Right) */}
+          {promoCode && (
+            <div
+              style={{ transform: "translateZ(28px)" }}
+              className="absolute top-2 right-2 z-20 pointer-events-none max-w-[55%]"
+            >
+              <span
+                title={`Use code ${promoCode}`}
+                className="inline-flex items-center gap-0.5 max-w-full bg-white/95 border border-dashed border-[#890754]/60 text-[#890754] text-[7px] xs:text-[7.5px] sm:text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shadow-sm"
+              >
+                <Tag size={7} className="shrink-0 sm:w-2 sm:h-2" />
+                <span className="truncate">{promoCode}</span>
+              </span>
+            </div>
+          )}
 
           {/* 3D Realistic Grounding Shadow beneath product bottle */}
           <div

@@ -101,8 +101,9 @@ export default function RootLayout({
           <GTMProvider />
           <GAProvider />
           <MetaPixelProvider />
-          <SpeedInsights />
-          <Analytics />
+          {/* Vercel-only beacons; Railway has no /_vercel endpoint, so they'd just 404 there */}
+          {process.env.VERCEL && <SpeedInsights />}
+          {process.env.VERCEL && <Analytics />}
           <ContentProtection />
           <ReferralTracker />
         </Providers>

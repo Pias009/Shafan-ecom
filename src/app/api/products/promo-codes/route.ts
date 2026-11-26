@@ -1,0 +1,18 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getProductPromoCodes } from "@/lib/product-promo-codes";
+
+// GET /api/products/promo-codes?country=AE — { codes: { [productId]: "CODE" } }
+// for the promo-code chip on product cards. Shared-cached briefly.
+export async function GET(request: NextRequest) {
+  const country = (request.nextUrl.searchParams.get("country") || "AE").slice(0, 2);
+  try {
+    const codes = await getProductPromoCodes(country);
+    return NextResponse.json(
+      { codes },
+      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
+    );
+  } catch (error) {
+    console.error("Product promo code lookup failed:", error);
+    return NextResponse.json({ codes: {} });
+  }
+}

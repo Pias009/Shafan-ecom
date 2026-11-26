@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { couponPaymentMethodError } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
 import { TamaraService, TamaraRegion, TamaraCurrency } from "@/services/payments/tamara";
 import { getOrderNumber, formatOrderNumber } from "@/lib/order-number";
@@ -33,6 +34,12 @@ export async function POST(request: NextRequest) {
 
     if (!pendingCheckout) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // A coupon limited to other payment methods can't be paid with tamara.
+    const couponMethodError = await couponPaymentMethodError(pendingCheckout.discountId, "tamara");
+    if (couponMethodError) {
+      return NextResponse.json({ error: couponMethodError, couponError: true }, { status: 400 });
     }
 
     // A cancelled/declined earlier attempt leaves the checkout EXPIRED —
