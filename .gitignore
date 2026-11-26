@@ -48,6 +48,7 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 .env.vercel
+.env.railway
 !.env.example
 
 # vercel

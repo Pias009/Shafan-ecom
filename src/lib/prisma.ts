@@ -20,13 +20,18 @@ function buildDatabaseUrl(): string | undefined {
   return `${raw}${raw.includes("?") ? "&" : "?"}${extra}`;
 }
 
+// Only override the datasource when DATABASE_URL is set: passing `url: undefined`
+// makes the PrismaClient constructor throw at import time, which fails the whole
+// `next build` ("Failed to collect page data") instead of a clear query error.
+const databaseUrl = buildDatabaseUrl();
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development"
       ? ["error", "warn"]
       : ["error"],
-    datasources: { db: { url: buildDatabaseUrl() } },
+    ...(databaseUrl ? { datasources: { db: { url: databaseUrl } } } : {}),
   });
 
 // Cache Prisma client in both dev and production for serverless environments
