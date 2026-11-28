@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
     ppr: false, // Disable partial prerendering for simpler build
     optimizeServerReact: true,
   },
-  serverExternalPackages: ['@prisma/client', 'bcryptjs', 'pdfkit', 'cloudinary'],
+  serverExternalPackages: ['@prisma/client', 'bcryptjs', 'pdfkit', 'cloudinary', 'geoip-country'],
   compiler: {
     // Keep console.error/warn in production so Railway logs show real failures.
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
   // (libvips-cpp.so), so image resizing in /api/media and uploads failed on Railway.
   outputFileTracingIncludes: {
     '/api/**': ['./node_modules/sharp/**/*', './node_modules/@img/**/*'],
+    // geoip-country reads its IP database files from disk at runtime.
+    '/api/geo': ['./node_modules/geoip-country/**/*'],
   },
   typescript: {
     ignoreBuildErrors: false,
