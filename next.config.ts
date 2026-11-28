@@ -46,12 +46,18 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ['@prisma/client', 'bcryptjs', 'pdfkit', 'cloudinary'],
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'production',
+    // Keep console.error/warn in production so Railway logs show real failures.
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },
   poweredByHeader: false,
   reactStrictMode: true,
   compress: true,
   output: 'standalone',
+  // The standalone tracer copies sharp's JS but misses its native libvips binary
+  // (libvips-cpp.so), so image resizing in /api/media and uploads failed on Railway.
+  outputFileTracingIncludes: {
+    '/api/**': ['./node_modules/sharp/**/*', './node_modules/@img/**/*'],
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
