@@ -87,6 +87,13 @@ const nextConfig: NextConfig = {
           { key: 'X-XSS-Protection', value: '1; mode=block' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        // Default page cache. /api/media/* is excluded: the media route sets a one-year
+        // immutable cache on images and none on errors, and this rule would override both.
+        source: '/:path((?!api/media/).*)',
+        headers: [
           { key: 'Cache-Control', value: 'public, max-age=3600' },
         ],
       },
@@ -99,7 +106,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/api/(.*)',
+        // Data APIs must never be cached. /api/media/* (bucket images) is excluded:
+        // that route sets its own long-lived Cache-Control, which this rule would override.
+        source: '/api/:path((?!media/).*)',
         headers: [
           { key: 'Cache-Control', value: 'no-store, private' },
         ],
