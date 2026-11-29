@@ -72,20 +72,6 @@
     }
   },
   "regions": ["dub1"],
-  "crons": [
-    {
-      "path": "/api/cron/tamara-verify",
-      "schedule": "*/10 * * * *"
-    },
-    {
-      "path": "/api/cron/tabby-verify",
-      "schedule": "2-59/10 * * * *"
-    },
-    {
-      "path": "/api/cron/stripe-verify",
-      "schedule": "4-59/10 * * * *"
-    }
-  ],
   "git": {
     "deploymentEnabled": {
       "main": true,
