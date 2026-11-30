@@ -4,7 +4,7 @@ import { parsePopupInput, popupChanged } from "@/lib/popup-banner";
 import { cleanCountryAmounts, cleanPaymentMethods } from "@/lib/coupon";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { revalidateOfferSurfaces } from "@/lib/revalidate-offers";
+import { refreshOfferPrices } from "@/lib/revalidate-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -315,7 +315,7 @@ export async function PUT(
         },
       },
     });
-    revalidateOfferSurfaces();
+    await refreshOfferPrices();
 
     return NextResponse.json(updatedDiscount);
   } catch (error) {
@@ -379,7 +379,7 @@ export async function DELETE(
         where: { id },
         data: { active: false, status: "ARCHIVED", popupEnabled: false, autoApply: false },
       });
-      revalidateOfferSurfaces();
+      await refreshOfferPrices();
       return NextResponse.json(
         {
           message: `${label} archived - used on ${usageCount} order${usageCount === 1 ? "" : "s"}, so it's kept for order history`,
@@ -398,7 +398,7 @@ export async function DELETE(
       prisma.offerSection.updateMany({ where: { discountId: id }, data: { discountId: null } }),
       prisma.discount.delete({ where: { id } }),
     ]);
-    revalidateOfferSurfaces();
+    await refreshOfferPrices();
 
     return NextResponse.json(
       { message: `${label} deleted` },

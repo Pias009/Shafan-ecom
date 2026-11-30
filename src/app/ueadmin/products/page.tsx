@@ -32,7 +32,7 @@ export default async function ProductsPage() {
       freshFromShelf: true,
       brand: { select: { name: true } },
       productCategories: { select: { category: { select: { id: true, name: true } } } },
-      countryPrices: { select: { country: true, price: true, currency: true } },
+      countryPrices: { select: { country: true, price: true, discountPrice: true, currency: true } },
     },
     orderBy: { createdAt: 'desc' },
   });

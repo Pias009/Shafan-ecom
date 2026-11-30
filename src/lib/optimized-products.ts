@@ -83,6 +83,7 @@ const PRODUCT_LIST_SELECT = {
     select: {
       country: true,
       price: true,
+      discountPrice: true,
       currency: true,
       active: true,
     }
@@ -102,6 +103,7 @@ const PRODUCT_DETAIL_SELECT = {
     select: {
       country: true,
       price: true,
+      discountPrice: true,
       currency: true,
       active: true,
     }

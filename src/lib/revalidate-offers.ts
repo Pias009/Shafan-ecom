@@ -11,3 +11,22 @@ export function revalidateOfferSurfaces() {
   revalidatePath("/");
   revalidatePath("/offers");
 }
+
+/**
+ * After any discount change: re-sync auto-apply offer sale prices
+ * (src/lib/offer-prices.ts), then refresh the pages that show them.
+ * A sync failure is logged but never blocks the admin's save.
+ */
+export async function refreshOfferPrices() {
+  try {
+    const { syncOfferPrices } = await import("@/lib/offer-prices");
+    const result = await syncOfferPrices();
+    if (result.updated > 0) {
+      revalidatePath("/products");
+      revalidatePath("/products/[id]", "page");
+    }
+  } catch (error) {
+    console.error("[offer-prices] sync failed:", error);
+  }
+  revalidateOfferSurfaces();
+}

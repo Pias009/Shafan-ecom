@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { uploadFromUrl } from '@/lib/storage';
 import { revalidatePath } from 'next/cache';
 import { bustHomepageCache } from '@/lib/products';
+import { syncOfferPrices } from '@/lib/offer-prices';
 import { clearProductCache } from '@/lib/optimized-products';
 import { resolveBrandId } from '@/lib/brand-utils';
 
@@ -333,7 +334,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     } catch {
       // ignore audit log failures for now
     }
-    
+
+    // Prices were recreated above: re-apply live auto-apply offers (price, brand or category may have changed).
+    await syncOfferPrices({ productIds: [id] }).catch((e) => console.error('[offer-prices] sync failed:', e));
+
     bustHomepageCache();
     revalidatePath('/');
     revalidatePath('/offers');

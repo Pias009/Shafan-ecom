@@ -1078,15 +1078,21 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
           </span>
         </label>
 
-        <label className="flex items-center gap-2 cursor-pointer">
+        <label className="flex items-start gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={form.autoApply}
             onChange={(e) => handleInputChange("autoApply", e.target.checked)}
-            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+            className="mt-0.5 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
           />
           <span className="text-sm text-gray-700">
-            Auto-apply (apply automatically to eligible carts)
+            <strong>Auto-apply as sale price</strong> (no code needed)
+            <span className="block text-xs text-gray-500">
+              Every product this discount covers shows its regular price crossed out and the discounted price, in every
+              currency, and customers pay the sale price. Updates automatically when the discount starts, ends, changes or
+              is deleted. Percentage and fixed-amount discounts only; the minimum order doesn&apos;t apply. Coupon codes
+              won&apos;t stack on top of these sale prices.
+            </span>
           </span>
         </label>
       </div>

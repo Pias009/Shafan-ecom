@@ -53,7 +53,7 @@ async function fetchHomePageData() {
     routine: true,
     brand: { select: { name: true } },
     productCategories: { include: { category: { select: { name: true } } } },
-    countryPrices: { where: { active: true }, select: { country: true, price: true, currency: true } },
+    countryPrices: { where: { active: true }, select: { country: true, price: true, discountPrice: true, currency: true } },
   };
 
   const mapProduct = (p: any) => {
@@ -302,7 +302,7 @@ export async function getProducts(storeCode?: string, page: number = 1, limit: n
           subCategory: { select: { name: true } },
           countryPrices: {
             where: { active: true },
-            select: { country: true, price: true, currency: true, active: true }
+            select: { country: true, price: true, discountPrice: true, currency: true, active: true }
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -440,7 +440,7 @@ export async function getNewArrivals(storeCode?: string, limit: number = 20) {
           productSkinTones: { include: { skinTone: true } },
           productSkinConcerns: { include: { skinConcern: true } },
           subCategory: { select: { name: true } },
-          countryPrices: { where: { active: true }, select: { country: true, price: true, currency: true, active: true } },
+          countryPrices: { where: { active: true }, select: { country: true, price: true, discountPrice: true, currency: true, active: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
@@ -535,7 +535,7 @@ export async function getFlashSales(storeCode?: string, limit: number = 20) {
           productSkinTones: { include: { skinTone: true } },
           productSkinConcerns: { include: { skinConcern: true } },
           subCategory: { select: { name: true } },
-          countryPrices: { where: { active: true }, select: { country: true, price: true, currency: true, active: true } },
+          countryPrices: { where: { active: true }, select: { country: true, price: true, discountPrice: true, currency: true, active: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
@@ -633,7 +633,7 @@ export async function getTrendingProducts(storeCode?: string, limit: number = 20
           productSkinTones: { include: { skinTone: true } },
           productSkinConcerns: { include: { skinConcern: true } },
           subCategory: { select: { name: true } },
-          countryPrices: { where: { active: true }, select: { country: true, price: true, currency: true, active: true } },
+          countryPrices: { where: { active: true }, select: { country: true, price: true, discountPrice: true, currency: true, active: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: limit,

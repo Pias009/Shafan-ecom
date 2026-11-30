@@ -30,6 +30,7 @@ export async function GET() {
             country:  true,
             currency: true,
             price:    true,
+            discountPrice: true,
           },
         },
       },

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { customerUsageError } from "@/lib/discount-usage";
+import { productsOnOfferSale } from "@/lib/offer-prices";
 import { couponMethodsLabel, PAYMENT_METHOD_LABELS, type CouponRule, type CouponType } from "@/lib/coupon-math";
 
 // Single source of truth for "is this code valid, and which cart products does
@@ -77,6 +78,18 @@ export async function resolveCoupon(input: {
 
     if (eligibleProductIds.length === 0) {
       return { ok: false, error: "This coupon doesn't apply to the products in your cart" };
+    }
+  }
+
+  // No double discounts: items already priced by an auto-apply offer (sale price)
+  // are left out of every coupon, including whole-cart codes.
+  const cartIds = [...new Set(input.productIds.filter((id) => OBJECT_ID.test(id)))];
+  const onSale = await productsOnOfferSale(cartIds, country);
+  if (onSale.size > 0) {
+    const base = eligibleProductIds ?? cartIds;
+    eligibleProductIds = base.filter((id) => !onSale.has(id));
+    if (eligibleProductIds.length === 0) {
+      return { ok: false, error: "This code can't be used on items that are already on sale" };
     }
   }
 

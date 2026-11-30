@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
-import { revalidateOfferSurfaces } from "@/lib/revalidate-offers";
+import { refreshOfferPrices } from "@/lib/revalidate-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -168,7 +168,7 @@ export async function POST(
         },
       },
     });
-    revalidateOfferSurfaces();
+    await refreshOfferPrices();
 
     return NextResponse.json({
       success: true,
@@ -219,7 +219,7 @@ export async function DELETE(
       await prisma.categoryDiscount.deleteMany({
         where: { discountId: id },
       });
-      revalidateOfferSurfaces();
+      await refreshOfferPrices();
 
       return NextResponse.json({
         success: true,
@@ -243,7 +243,7 @@ export async function DELETE(
         },
       },
     });
-    revalidateOfferSurfaces();
+    await refreshOfferPrices();
 
     return NextResponse.json({
       success: true,

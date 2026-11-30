@@ -5,6 +5,7 @@ import { getAdminApiSession, getAdminStoreAccess } from '@/lib/admin-session';
 import { SUPPORTED_COUNTRIES, isValidCountryCode, getCurrencyForCountry } from '@/lib/countries';
 import { revalidatePath } from 'next/cache';
 import { bustHomepageCache } from '@/lib/products';
+import { syncOfferPrices } from '@/lib/offer-prices';
 import { resolveBrandId } from '@/lib/brand-utils';
 
 /**
@@ -203,7 +204,7 @@ export async function GET(req: Request) {
         where: whereClause,
         select: {
           id: true, name: true, sku: true, mainImage: true, price: true, weight: true, weightUnit: true,
-          countryPrices: { select: { country: true, price: true, currency: true } },
+          countryPrices: { select: { country: true, price: true, discountPrice: true, currency: true } },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -629,7 +630,10 @@ export async function POST(req: Request) {
       // Don't fail the entire request if audit log fails
     }
 
-    
+
+    // Apply any live auto-apply offer to the new product's prices (brand/category/whole-store offers).
+    await syncOfferPrices({ productIds: [product.id] }).catch((e) => console.error('[offer-prices] sync failed:', e));
+
     bustHomepageCache();
     revalidatePath('/');
     revalidatePath('/products');

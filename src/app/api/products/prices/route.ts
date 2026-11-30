@@ -35,7 +35,12 @@ export async function GET(req: Request) {
     const prices: Record<string, number> = {};
     products.forEach((product) => {
       if (product.countryPrices && product.countryPrices.length > 0) {
-        prices[product.id] = Number(product.countryPrices[0].price) || 0;
+        // Charge-side price: the sale price (manual or from an auto-apply offer)
+        // when it's below the regular price, like create-order uses.
+        const cp = product.countryPrices[0];
+        const regular = Number(cp.price) || 0;
+        const sale = Number(cp.discountPrice) || 0;
+        prices[product.id] = sale > 0 && sale < regular ? sale : regular;
       } else {
         prices[product.id] = 0;
       }

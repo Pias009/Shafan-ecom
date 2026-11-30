@@ -1,5 +1,6 @@
 "use client";
 
+import { OfferPricePreview } from "../_components/OfferPricePreview";
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Save, Loader2, ArrowLeft, Image as ImageIcon, Tag, Hash, Package, TrendingUp, X, Store, Globe, Plus, Trash2, Layers, Search, Box, Scale, ChevronDown, Sparkles, Truck } from 'lucide-react';
@@ -788,6 +789,12 @@ export function AddProductForm({
                   );
                 })}
             </div>
+
+            <OfferPricePreview
+              brandName={formData.brandName}
+              categoryIds={formData.categoryIds}
+              countryPrices={formData.countryPrices || []}
+            />
             
             <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100">
               <p className="text-xs text-blue-700">

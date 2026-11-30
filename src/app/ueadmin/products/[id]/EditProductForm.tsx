@@ -1,5 +1,6 @@
 "use client";
 
+import { OfferPricePreview } from "../_components/OfferPricePreview";
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Loader2, ArrowLeft, Image as ImageIcon, Tag, Package, X, Globe, Box, Hash, Search, Store, Plus, Scale, ChevronDown, Sparkles, Truck } from 'lucide-react';
@@ -783,6 +784,12 @@ export function EditProductForm({ product: initialProduct, categories, subCatego
                   );
                 })}
               </div>
+              <OfferPricePreview
+                productId={product.id}
+                brandName={product.brandName}
+                categoryIds={product.categoryIds}
+                countryPrices={product.countryPrices || []}
+              />
             </div>
           </section>
 

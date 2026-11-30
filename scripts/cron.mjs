@@ -4,7 +4,8 @@
 //
 // Env: CRON_SECRET (same value as the web service)
 //      CRON_TARGET_URL (optional) - web service URL; defaults to NEXT_PUBLIC_SITE_URL
-const JOBS = ["/api/cron/tamara-verify", "/api/cron/tabby-verify", "/api/cron/stripe-verify"];
+// Payment checks, then auto-apply offer sale prices (offers that started, ended or ran out).
+const JOBS = ["/api/cron/tamara-verify", "/api/cron/tabby-verify", "/api/cron/stripe-verify", "/api/cron/sync-offer-prices"];
 
 const base = (process.env.CRON_TARGET_URL || process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 const secret = process.env.CRON_SECRET;

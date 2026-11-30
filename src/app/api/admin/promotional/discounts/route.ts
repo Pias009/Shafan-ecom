@@ -3,7 +3,7 @@ import { getAdminApiSession } from "@/lib/admin-session";
 import { parsePopupInput } from "@/lib/popup-banner";
 import { cleanCountryAmounts, cleanPaymentMethods } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
-import { revalidateOfferSurfaces } from "@/lib/revalidate-offers";
+import { refreshOfferPrices } from "@/lib/revalidate-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -325,7 +325,7 @@ export async function POST(req: NextRequest) {
         },
       },
     });
-    revalidateOfferSurfaces();
+    await refreshOfferPrices();
 
     return NextResponse.json(discount, { status: 201 });
   } catch (error) {

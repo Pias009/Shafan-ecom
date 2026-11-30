@@ -854,6 +854,8 @@ model CountryPrice {
   country     String   // Country code like "US", "BD", "KW", etc.
   price       Float?   // Price for this country
   discountPrice Float? // Discount price for this country
+  manualDiscountPrice Float? // Admin-set sale price, kept so it returns when an auto offer ends
+  autoDiscountId String? @db.ObjectId // Auto-apply Discount that set discountPrice (null = manual/none); see src/lib/offer-prices.ts
   currency    String   @default("AED") // Currency code for this country
   active      Boolean  @default(true)
   
