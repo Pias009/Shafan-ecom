@@ -57,6 +57,9 @@ export interface OfferPrice {
   offer: AutoOffer;
 }
 
+const hasAnyAmount = (json: unknown): boolean =>
+  !!json && typeof json === "object" && Object.values(json as Record<string, unknown>).some((v) => Number(v) > 0);
+
 const perCountry = (json: unknown, country: string): number | null => {
   const v = (json as Record<string, number> | null)?.[country];
   return typeof v === "number" && v > 0 ? v : null;
@@ -69,7 +72,7 @@ export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
     select: {
       id: true, code: true, name: true, discountType: true, value: true, countryValues: true, countryMaxLimits: true,
       maxLimitAmount: true, countries: true, applyToAll: true, brandIds: true, startDate: true, endDate: true,
-      maxUses: true, uses: true, active: true, status: true,
+      maxUses: true, uses: true, active: true, status: true, minimumOrderValue: true, countryMinOrders: true,
       productDiscounts: { select: { productId: true } },
       categoryDiscounts: { select: { categoryId: true } },
     },
@@ -77,6 +80,9 @@ export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
   return rows
     .filter((d) => d.discountType === "PERCENTAGE" || d.discountType === "FIXED_AMOUNT")
     .filter((d) => (!d.startDate || d.startDate <= now) && (!d.endDate || d.endDate >= now))
+    // A minimum order is a whole-cart rule; it can't be honoured as a per-product
+    // sale price, so those discounts always stay coupon codes.
+    .filter((d) => !(d.minimumOrderValue && d.minimumOrderValue > 0) && !hasAnyAmount(d.countryMinOrders))
     .map((d) => ({
       id: d.id,
       code: d.code,
