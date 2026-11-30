@@ -2,6 +2,17 @@ import { prisma } from '@/lib/prisma';
 import { getAdminApiSession } from '@/lib/admin-session';
 import { z } from 'zod';
 import { uploadFromUrl } from '@/lib/storage';
+import { revalidatePath } from 'next/cache';
+import { bustHomepageCache } from '@/lib/products';
+import { clearProductCache } from '@/lib/optimized-products';
+
+// Bulk changes must show on the storefront right away
+async function refreshStorefront() {
+  bustHomepageCache();
+  revalidatePath('/');
+  revalidatePath('/products');
+  await clearProductCache();
+}
 
 const BulkDeleteSchema = z.object({
   ids: z.array(z.string()).min(1, { message: "At least one ID is required" })
@@ -47,7 +58,7 @@ export async function POST(req: Request) {
         if (updates.stockQuantity !== undefined) data.stockQuantity = updates.stockQuantity;
         if (updates.images !== undefined) {
           const urls = Array.isArray(updates.images) ? updates.images : [updates.images];
-          const uploaded = await Promise.all(urls.map((u: string) => uploadFromUrl(u).catch(() => u)));
+          const uploaded = await Promise.all(urls.map((u: string) => uploadFromUrl(u)));
           data.images = uploaded;
         }
         if (updates.brandName) {
@@ -68,6 +79,7 @@ export async function POST(req: Request) {
         failedCount++;
       }
     }
+    await refreshStorefront();
     return new Response(JSON.stringify({ updated: updatedCount, failed: failedCount }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   } catch (e) {
     return new Response(JSON.stringify({ error: 'Server error' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
@@ -115,6 +127,7 @@ export async function DELETE(req: Request) {
       }
     }
     
+    await refreshStorefront();
     return new Response(JSON.stringify({ 
       deleted: deletedCount, 
       failed: failedCount,

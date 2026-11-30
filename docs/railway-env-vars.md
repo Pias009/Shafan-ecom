@@ -109,15 +109,17 @@ Webhook URLs the providers call:
 
 ### 6a. Cloudinary: existing images (console.cloudinary.com → Dashboard / API Keys)
 
-Old product, banner and brand images live here and keep being shown. Keep the account active (don't delete it). These variables are only used for uploads when no Railway bucket is configured (local dev, or the old Vercel site).
+Old product, banner and brand images live here and keep being shown. Keep the account active (don't delete it). The site no longer uploads anything to Cloudinary; these variables are only used by the old one-off scripts in `scripts/`.
 
 | Variable | | |
 |---|---|---|
-| `CLOUDINARY_CLOUD_NAME` | ⚪ | Fallback uploads |
+| `CLOUDINARY_CLOUD_NAME` | ⚪ | Old scripts only |
 | `CLOUDINARY_API_KEY` | ⚪ | |
 | `CLOUDINARY_API_SECRET` | ⚪🔒 | |
 
 ### 6b. Railway Storage Bucket: all new images
+
+Required for uploads, including local dev: without these, admin image uploads fail.
 
 Railway → your project → **+ New → Bucket**. Then open the **web service → Variables → Add Reference** and pick the bucket's variables (or paste the values from the bucket's **Credentials** tab). Railway fills these in; you don't type the secrets.
 

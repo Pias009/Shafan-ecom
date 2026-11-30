@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const storeCode = await getStoreCode();
   const product = await getOptimizedProduct(id, storeCode) as any;
 
-  if (!product?.name) {
+  if (!product?.name || product.active === false) {
     return { title: "SHANFA — Your Caring Skin Partner" };
   }
 
@@ -39,7 +39,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   
   const product = await getOptimizedProduct(id, storeCode) as any;
 
-  if (!product || !product.id) {
+  if (!product || !product.id || product.active === false) {
     notFound();
   }
 

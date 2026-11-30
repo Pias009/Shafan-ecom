@@ -7,6 +7,8 @@ import { bustHomepageCache } from '@/lib/products';
 import { syncOfferPrices } from '@/lib/offer-prices';
 import { clearProductCache } from '@/lib/optimized-products';
 import { resolveBrandId } from '@/lib/brand-utils';
+import { uniqueProductSlug } from '@/lib/product-slug';
+import { getCurrencyForCountry } from '@/lib/countries';
 
 const UpdateSchema = z.object({
   name: z.string().optional(),
@@ -121,7 +123,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = UpdateSchema.safeParse(data);
     if (!parsed.success) {
       console.error('PRODUCT_UPDATE_VALIDATION_ERROR:', parsed.error.format());
-      return new Response(JSON.stringify({ error: 'Invalid payload', details: parsed.error.format() }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+      const issue = parsed.error.issues[0];
+      const reason = issue ? `${issue.path.join('.')}: ${issue.message}` : 'Invalid payload';
+      return new Response(JSON.stringify({ error: reason, details: parsed.error.format() }), { status: 400, headers: { 'Content-Type': 'application/json' } });
     }
     // normalize features if provided as string
     if (typeof (parsed.data as any).features === 'string') {
@@ -132,20 +136,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (typeof productName !== 'undefined') {
       updates.name = productName;
     }
-    if (typeof parsed.data.slug !== 'undefined' && parsed.data.slug) {
-      updates.slug = parsed.data.slug;
-    } else if (typeof productName !== 'undefined' && productName) {
-      // Only regenerate slug if product doesn't have one yet (keep existing slug stable)
-      const existing = await prisma.product.findUnique({ where: { id }, select: { slug: true } });
-      if (!existing?.slug) {
-        updates.slug = productName
-          .toLowerCase().trim()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-')
-          .replace(/-+/g, '-')
-          .substring(0, 100);
-      }
+    // Check unique fields before anything is written: relations and prices are
+    // saved before the product row, so a late failure would leave a half-saved edit.
+    const existing = await prisma.product.findUnique({ where: { id }, select: { slug: true } });
+    if (!existing) {
+      return new Response(JSON.stringify({ error: 'Product not found' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
     }
+    const conflict = (error: string) =>
+      new Response(JSON.stringify({ error }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+
+    if (productName && (await prisma.product.findFirst({ where: { name: productName, NOT: { id } }, select: { id: true } }))) {
+      return conflict('Another product already has this name.');
+    }
+
+    if (parsed.data.slug) {
+      if (parsed.data.slug !== existing.slug && (await prisma.product.findFirst({ where: { slug: parsed.data.slug, NOT: { id } }, select: { id: true } }))) {
+        return conflict('Another product already uses this URL slug.');
+      }
+      updates.slug = parsed.data.slug;
+    } else if (productName && !existing.slug) {
+      // Only generate a slug if the product doesn't have one yet (keep existing slugs stable)
+      updates.slug = await uniqueProductSlug(productName);
+    }
+
     if (typeof parsed.data.sku !== 'undefined') updates.sku = parsed.data.sku || null;
     if (typeof parsed.data.description !== 'undefined') updates.description = parsed.data.description;
     if (typeof parsed.data.shortDescription !== 'undefined') updates.shortDescription = parsed.data.shortDescription;
@@ -162,17 +175,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (typeof parsed.data.stockQuantity !== 'undefined') updates.stockQuantity = parsed.data.stockQuantity;
     if (typeof parsed.data.weight !== 'undefined') updates.weight = parsed.data.weight;
     if (typeof parsed.data.weightUnit !== 'undefined') updates.weightUnit = parsed.data.weightUnit;
-    // Cloudinary: mainImage handling
-    if (parsed.data.mainImage) {
-      const url = await uploadFromUrl(parsed.data.mainImage).catch(() => parsed.data.mainImage);
-      updates.mainImage = url;
-    }
-    // Images processing (may include Cloudinary uploads)
-    if (parsed.data.images) {
+    // Copy any pasted image links into Railway storage
+    if (parsed.data.images !== undefined) {
       const urls = Array.isArray(parsed.data.images) ? parsed.data.images : [parsed.data.images];
-      const uploaded = await Promise.all(urls.map((u: string) => uploadFromUrl(u).catch(() => u)));
-      updates.images = uploaded;
+      updates.images = await Promise.all(urls.map((u: string) => uploadFromUrl(u)));
     }
+
+    // An empty mainImage means it was removed: fall back to the first gallery image
+    if (parsed.data.mainImage !== undefined) {
+      updates.mainImage = parsed.data.mainImage
+        ? await uploadFromUrl(parsed.data.mainImage)
+        : (updates.images?.[0] ?? null);
+    }
+
     if (parsed.data.variants !== undefined) {
       const v = parsed.data.variants;
       if (typeof v === 'string') {
@@ -258,27 +273,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       updates.vatOption = parsed.data.vatOption;
     }
 
-    // Handle country prices
+    // Handle country prices. Rows are updated in place, never recreated, so each
+    // country's sale price (discountPrice / manualDiscountPrice) survives an edit.
     if (parsed.data.countryPrices !== undefined) {
-      const countryPrices = parsed.data.countryPrices;
-      // Delete existing country prices
-      await prisma.countryPrice.deleteMany({ where: { productId: id } });
-      // Create new country prices
-      if (countryPrices.length > 0) {
-        await Promise.all(
-          countryPrices.map(cp =>
-            prisma.countryPrice.create({
-              data: {
-                productId: id,
-                country: cp.country,
-                price: cp.price,
-                currency: cp.currency || 'USD',
-                active: cp.active !== false,
-              }
-            })
-          )
-        );
-      }
+      const countryPrices = parsed.data.countryPrices.map(cp => ({ ...cp, country: cp.country.toUpperCase() }));
+
+      await prisma.countryPrice.deleteMany({
+        where: { productId: id, country: { notIn: countryPrices.map(cp => cp.country) } },
+      });
+
+      await Promise.all(
+        countryPrices.map(cp => {
+          const values = {
+            price: cp.price,
+            currency: cp.currency || getCurrencyForCountry(cp.country) || 'USD',
+            active: cp.active !== false,
+          };
+          return prisma.countryPrice.upsert({
+            where: { productId_country: { productId: id, country: cp.country } },
+            update: values,
+            create: { productId: id, country: cp.country, ...values },
+          });
+        })
+      );
     }
 
     // Remove category/skinTone related fields from updates (handled above)
@@ -335,7 +352,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // ignore audit log failures for now
     }
 
-    // Prices were recreated above: re-apply live auto-apply offers (price, brand or category may have changed).
+    // Prices may have changed above: re-apply live auto-apply offers (price, brand or category may have changed).
     await syncOfferPrices({ productIds: [id] }).catch((e) => console.error('[offer-prices] sync failed:', e));
 
     bustHomepageCache();
@@ -345,10 +362,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     revalidatePath(`/products/${id}`);
     await clearProductCache(id);
     
-    return new Response(JSON.stringify(updated), { status: 303, headers: { 'Location': '/ueadmin/products' } });
-  } catch (e) {
+    return new Response(JSON.stringify(updated), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  } catch (e: any) {
     console.error('PRODUCT_UPDATE_FATAL:', e);
-    return new Response(JSON.stringify({ error: 'Server error' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ error: e?.message || 'Server error' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }
 }
 

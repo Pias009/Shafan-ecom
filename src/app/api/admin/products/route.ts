@@ -7,19 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { bustHomepageCache } from '@/lib/products';
 import { syncOfferPrices } from '@/lib/offer-prices';
 import { resolveBrandId } from '@/lib/brand-utils';
-
-/**
- * Generate a URL-friendly slug from a product name
- */
-function generateSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '') // Remove special characters
-    .replace(/\s+/g, '-') // Replace spaces with hyphens
-    .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
-    .substring(0, 100); // Limit length
-}
+import { uniqueProductSlug } from '@/lib/product-slug';
 
 const CountryPriceSchema = z.object({
   country: z.string().refine(
@@ -291,7 +279,9 @@ export async function POST(req: Request) {
     const parsed = ProductCreateSchema.safeParse(processedBody);
     if (!parsed.success) {
       return new Response(JSON.stringify({
-        error: 'Invalid payload',
+        error: parsed.error.issues[0]
+          ? `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`
+          : 'Invalid payload',
         details: parsed.error.issues,
         // Include the first issue for quick debugging
         firstIssue: parsed.error.issues[0],
@@ -310,10 +300,19 @@ export async function POST(req: Request) {
       }
     }
 
-    // Cloudinary: handle mainImage upload and images processing
+    // Adding must never overwrite: a taken name is rejected (edit the existing product instead).
+    // Checked before the image import so a rejected save leaves nothing in storage.
+    const sameName = await prisma.product.findUnique({ where: { name: productData.name }, select: { id: true } });
+    if (sameName) {
+      return new Response(JSON.stringify({
+        error: 'A product with this name already exists. Edit that product, or use a different name.',
+      }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    // Copy any pasted image links into Railway storage
     let mainImageUrl: string | null = null;
     if (productData.mainImage && productData.mainImage.trim() !== '') {
-      mainImageUrl = await uploadFromUrl(productData.mainImage).catch(() => productData.mainImage || null);
+      mainImageUrl = await uploadFromUrl(productData.mainImage);
     }
 
     // Combine mainImage and gallery images
@@ -326,7 +325,7 @@ export async function POST(req: Request) {
       const uploadedGallery = await Promise.all(
         productData.images
           .filter(img => img !== mainImageUrl)
-          .map(img => uploadFromUrl(img).catch(() => img))
+          .map(img => uploadFromUrl(img))
       );
       finalImages = [...finalImages, ...uploadedGallery];
     }
@@ -427,7 +426,7 @@ export async function POST(req: Request) {
 
     const dbProductData = {
       name: productData.name,
-      slug: productData.slug || generateSlug(productData.name),
+      slug: await uniqueProductSlug(productData.slug || productData.name),
       sku: productData.sku || null,
       description: productData.description || '',
       shortDescription: productData.shortDescription || null,
@@ -455,13 +454,7 @@ export async function POST(req: Request) {
       vatOption: productData.vatOption || 'DEFAULT',
     };
 
-    // Use upsert to handle existing products atomically
-    // This prevents race conditions and P2002 unique constraint errors
-    const product = await prisma.product.upsert({
-      where: { name: productData.name },
-      update: dbProductData,
-      create: dbProductData,
-    });
+    const product = await prisma.product.create({ data: dbProductData });
 
     // Handle product categories (many-to-many)
     // Always delete and recreate relations to ensure consistency
@@ -666,6 +659,9 @@ export async function POST(req: Request) {
       }
     }
     
+    // The admin form shows `error`, so put the real reason there.
+    errorResponse.error = errorResponse.message || errorResponse.error;
+
     return new Response(JSON.stringify(errorResponse), {
       status: 500,
       headers: { 'Content-Type': 'application/json' }

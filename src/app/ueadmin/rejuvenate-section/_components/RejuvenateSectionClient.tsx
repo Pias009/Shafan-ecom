@@ -418,7 +418,7 @@ export default function RejuvenateSectionClient({
                       {uploadingIdx === cardActiveIdx && (
                         <div className="absolute inset-0 bg-black/50 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 z-20">
                           <Loader2 size={28} className="animate-spin" />
-                          <span className="text-xs font-bold">Uploading to Cloudinary...</span>
+                          <span className="text-xs font-bold">Uploading...</span>
                         </div>
                       )}
                     </div>

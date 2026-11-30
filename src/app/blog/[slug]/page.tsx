@@ -29,7 +29,8 @@ export default function BlogPostPage() {
 
   useEffect(() => {
     fetch(`/api/blog/${slug}`)
-      .then((r) => r.json())
+      // A missing post answers 404 with an error object: show "not found", don't render it
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setPost(data);
         setLoading(false);

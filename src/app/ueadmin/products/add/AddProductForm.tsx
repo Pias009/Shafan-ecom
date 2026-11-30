@@ -1,6 +1,7 @@
 "use client";
 
 import { OfferPricePreview } from "../_components/OfferPricePreview";
+import { uploadProductImage, uploadProductImages } from "../_components/upload-image";
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Save, Loader2, ArrowLeft, Image as ImageIcon, Tag, Hash, Package, TrendingUp, X, Store, Globe, Plus, Trash2, Layers, Search, Box, Scale, ChevronDown, Sparkles, Truck } from 'lucide-react';
@@ -1214,7 +1215,7 @@ export function AddProductForm({
                       <img src={formData.mainImage} alt="Main" className="w-full h-full object-cover" />
                       <button 
                         type="button"
-                        onClick={() => setFormData(p => ({ ...p, mainImage: '' }))}
+                        onClick={() => setFormData(p => ({ ...p, mainImage: '', images: p.images.filter(i => i !== p.mainImage) }))}
                         className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black transition-colors"
                       >
                         <X size={14} />
@@ -1229,23 +1230,18 @@ export function AddProductForm({
                         className="hidden" 
                         accept="image/*"
                         onChange={async (e) => {
-                          const file = e.target.files?.[0];
+                          const input = e.target;
+                          const file = input.files?.[0];
                           if (!file) return;
                           const tid = toast.loading('Uploading...');
                           try {
-                            const fd = new FormData();
-                            fd.append('file', file);
-                            fd.append('folder', 'ecommerce/products');
-                            const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
-                            const data = await res.json();
-                            if (data.url) {
-                              setFormData(p => ({ ...p, mainImage: data.url }));
-                              toast.dismiss(tid);
-                            } else {
-                              throw new Error(data.error);
-                            }
+                            const url = await uploadProductImage(file);
+                            setFormData(p => ({ ...p, mainImage: url }));
+                            toast.success('Uploaded!', { id: tid });
                           } catch (err: any) {
                             toast.error(err.message || 'Upload failed', { id: tid });
+                          } finally {
+                            input.value = '';
                           }
                         }}
                       />
@@ -1283,23 +1279,15 @@ export function AddProductForm({
                       multiple
                       accept="image/*"
                       onChange={async (e) => {
-                        const files = Array.from(e.target.files || []);
+                        const input = e.target;
+                        const files = Array.from(input.files || []);
                         if (files.length === 0) return;
                         const tid = toast.loading(`Uploading ${files.length} images...`);
-                        try {
-                          const urls = await Promise.all(files.map(async file => {
-                            const fd = new FormData();
-                            fd.append('file', file);
-                            fd.append('folder', 'ecommerce/products');
-                            const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
-                            const data = await res.json();
-                            return data.url;
-                          }));
-                          setFormData(p => ({ ...p, images: [...p.images, ...urls] }));
-                          toast.success('Gallery updated', { id: tid });
-                        } catch (err) {
-                          toast.error('Gallery upload failed', { id: tid });
-                        }
+                        const { urls, errors } = await uploadProductImages(files);
+                        setFormData(p => ({ ...p, images: [...(p.images || []), ...urls] }));
+                        if (errors.length) toast.error(errors.join('\n'), { id: tid });
+                        else toast.success('Gallery updated', { id: tid });
+                        input.value = '';
                       }}
                     />
                   </label>

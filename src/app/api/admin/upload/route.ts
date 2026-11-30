@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
 import { storeImage } from "@/lib/storage";
 
-// New images go to the Railway Storage Bucket (served via /api/media), or to
-// Cloudinary when no bucket is configured. See src/lib/storage.ts.
+// New images go to the Railway Storage Bucket (served via /api/media).
+// See src/lib/storage.ts.
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {

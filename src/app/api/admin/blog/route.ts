@@ -14,6 +14,10 @@ function slug(title: string) {
 
 // GET /api/admin/blog — list all
 export async function GET() {
+  // Includes unpublished drafts; the public blog uses /api/blog
+  if (!(await getAdminApiSession())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const posts = await (prisma as any).blogPost.findMany({
     orderBy: { createdAt: "desc" },
   });

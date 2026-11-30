@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         user: { select: { id: true, email: true, name: true } },
         items: { select: { id: true, quantity: true, unitPrice: true, product: { select: { id: true, name: true } } } },
         shipment: true,
-        coupon: true
+        appliedDiscount: { select: { id: true, code: true, name: true } }
       }
     });
     

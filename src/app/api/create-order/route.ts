@@ -69,22 +69,11 @@ function normalizeCountryCode(country: string | undefined): string {
 }
 
 // Get price for a product - check all possible sources (Returns raw currency units)
-async function getProductPrice(productId: string, countryCode: string, storeCode?: string) {
-  // First try store inventory price if store is specified
-  if (storeCode) {
-    const inventory = await (prisma as any).storeInventory.findFirst({
-      where: {
-        productId: productId,
-        store: { code: storeCode }
-      }
-    });
-    
-    if (inventory && inventory.price > 0) {
-      return { price: Number(inventory.price), source: 'store_inventory' };
-    }
-  }
-  
-  // Then try country-specific price
+async function getProductPrice(productId: string, countryCode: string) {
+  // The customer pays what the storefront shows: this country's sale or regular
+  // price (same rule as /api/products/prices). StoreInventory.price is not used:
+  // it holds the base price with no currency.
+  // This country's price
   const countryPrice = await (prisma as any).countryPrice.findFirst({
     where: {
       productId: productId,
@@ -369,6 +358,11 @@ export async function POST(req: Request) {
         throw new Error(`Product not found: ${productId || productSlug}`);
       }
 
+      // Hidden products can't be bought; admins may still add them to manual orders
+      if (product.active === false && !isUserAdmin) {
+        throw new Error(`Product "${product.name}" is no longer available. Please remove it from your cart.`);
+      }
+
       const itemQuantity = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1;
 
       // Check stock availability
@@ -394,7 +388,7 @@ export async function POST(req: Request) {
       }
 
       // Determine the canonical price from the database (STRICT price checking)
-      const dbPrice = await getProductPrice(product.id, countryCode, productStoreCode);
+      const dbPrice = await getProductPrice(product.id, countryCode);
       const canonicalPrice = dbPrice.price;
       const priceSource = dbPrice.source;
       

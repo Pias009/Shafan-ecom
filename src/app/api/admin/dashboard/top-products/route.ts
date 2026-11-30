@@ -7,7 +7,7 @@ export async function GET() {
     return new Response('Unauthorized', { status: 401 });
   }
   // Aggregate top products by revenue from order items
-  const items = await (prisma as any).orderItem.findMany({ include: { product: true }, select: { product: { select: { id: true, name: true } }, quantity: true, unitPrice: true } });
+  const items = await (prisma as any).orderItem.findMany({ select: { product: { select: { id: true, name: true } }, quantity: true, unitPrice: true } });
   const map: Record<string, { name: string; revenue: number }> = {};
   for (const it of items) {
     const pid = it.product?.id ?? it.product?.name;

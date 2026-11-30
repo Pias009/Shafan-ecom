@@ -121,11 +121,7 @@ export function RoutineClient({
   async function toggleActive(productId: string, current: boolean) {
     setUpdating(productId + '-active');
     try {
-      const res = await fetch(`/api/admin/products/${productId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active: !current }),
-      });
+      const res = await fetch(`/api/admin/products/${productId}/toggle-active`, { method: 'POST' });
       if (res.ok) {
         setProductsList(prev => prev.map(p => p.id === productId ? { ...p, active: !current } : p));
         toast.success(!current ? 'Product activated' : 'Product deactivated');

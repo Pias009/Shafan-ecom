@@ -1,22 +1,18 @@
 // Image storage for admin uploads and imported product images.
 //
-// On Railway, new images go to the project's Storage Bucket (S3-compatible,
-// private) and are served through /api/media/<key> — see
+// New images go only to the Railway Storage Bucket (S3-compatible, private) and
+// are served through /api/media/<key> — see
 // src/app/api/media/[...path]/route.ts. Existing Cloudinary URLs are left
-// untouched and keep working. When the bucket variables are absent (local dev,
-// the old Vercel deployment) uploads fall back to Cloudinary as before.
+// untouched and keep working, but nothing new is uploaded there. Without the
+// bucket variables uploads fail with an error.
 // Server-only: import from route handlers, never from client components.
 import { randomUUID } from "crypto";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { v2 as cloudinary } from "cloudinary";
 
 // Railway injects these when the bucket is referenced from the service.
 const BUCKET = process.env.BUCKET;
 const bucketConfigured = Boolean(
   BUCKET && process.env.ENDPOINT && process.env.ACCESS_KEY_ID && process.env.SECRET_ACCESS_KEY
-);
-const cloudinaryConfigured = Boolean(
-  process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
 );
 
 export const MEDIA_PATH = "/api/media/";
@@ -24,10 +20,8 @@ const UPLOAD_PREFIX = "uploads/";
 const MAX_DIMENSION = 2000;
 const MAX_REMOTE_BYTES = 15 * 1024 * 1024;
 
-export function storageDriver(): "bucket" | "cloudinary" | "none" {
-  if (bucketConfigured) return "bucket";
-  if (cloudinaryConfigured) return "cloudinary";
-  return "none";
+export function storageDriver(): "bucket" | "none" {
+  return bucketConfigured ? "bucket" : "none";
 }
 
 let s3: S3Client | null = null;
@@ -51,15 +45,6 @@ export function getS3(): S3Client {
 
 export function getBucketName(): string {
   return BUCKET as string;
-}
-
-if (cloudinaryConfigured) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-    secure: true,
-  });
 }
 
 /** Absolute site origin for stored URLs (emails and the Meta/Google feeds need absolute links). */
@@ -119,33 +104,19 @@ export async function storeImage(
   buffer: Buffer,
   opts: { contentType: string; folder?: string; origin?: string }
 ): Promise<string> {
-  const driver = storageDriver();
-
-  if (driver === "bucket") {
-    const { body, contentType, ext } = await optimize(buffer, opts.contentType);
-    const now = new Date();
-    const key = `${UPLOAD_PREFIX}${safeFolder(opts.folder)}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.${ext}`;
-    await getS3().send(
-      new PutObjectCommand({
-        Bucket: getBucketName(),
-        Key: key,
-        Body: body,
-        ContentType: contentType,
-        CacheControl: "public, max-age=31536000, immutable",
-      })
-    );
-    return `${siteOrigin(opts.origin)}${MEDIA_PATH}${key}`;
-  }
-
-  if (driver === "cloudinary") {
-    const result = await cloudinary.uploader.upload(`data:${opts.contentType};base64,${buffer.toString("base64")}`, {
-      folder: opts.folder || "ecommerce",
-      resource_type: "image",
-    });
-    return result.secure_url;
-  }
-
-  throw new Error("No image storage configured: set the Railway bucket variables (or Cloudinary)");
+  const { body, contentType, ext } = await optimize(buffer, opts.contentType);
+  const now = new Date();
+  const key = `${UPLOAD_PREFIX}${safeFolder(opts.folder)}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.${ext}`;
+  await getS3().send(
+    new PutObjectCommand({
+      Bucket: getBucketName(),
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: "public, max-age=31536000, immutable",
+    })
+  );
+  return `${siteOrigin(opts.origin)}${MEDIA_PATH}${key}`;
 }
 
 // Blocks fetching internal addresses when importing an image from a pasted URL.
@@ -163,32 +134,9 @@ function isPrivateHost(hostname: string): boolean {
   );
 }
 
-/**
- * Copies an image from another site (or a data: URI) into storage.
- * Images already in the bucket or on Cloudinary are returned unchanged, and on
- * any failure the original URL is returned so a product save never fails.
- */
-export async function uploadFromUrl(url: string): Promise<string> {
+async function importImage(url: string): Promise<string> {
   if (!url || typeof url !== "string") return url;
-  if (isStoredImageUrl(url)) return url;
-
-  const driver = storageDriver();
-  if (driver === "none") return url;
-
-  if (driver === "cloudinary") {
-    try {
-      const res = await cloudinary.uploader.upload(url, {
-        folder: "ecommerce/products",
-        transformation: { width: 800, height: 800, crop: "limit" },
-        use_filename: true,
-        unique_filename: true,
-      });
-      return res.secure_url;
-    } catch (e) {
-      console.error("Cloudinary upload failed for", url, e);
-      return url;
-    }
-  }
+  if (isStoredImageUrl(url) || storageDriver() === "none") return url;
 
   try {
     let buffer: Buffer;
@@ -213,6 +161,21 @@ export async function uploadFromUrl(url: string): Promise<string> {
     console.error("[storage] import failed for", url.slice(0, 120), (e as Error).message);
     return url;
   }
+}
+
+/**
+ * Copies an image from another site (or a data: URI) into the bucket.
+ * Images already in the bucket or on Cloudinary are returned unchanged. If a
+ * web link can't be copied, the original link is returned so the save still
+ * works. A data: URI that can't be stored throws, so image bytes never end up
+ * in MongoDB.
+ */
+export async function uploadFromUrl(url: string): Promise<string> {
+  const stored = await importImage(url);
+  if (typeof stored === "string" && /^data:/i.test(stored)) {
+    throw new Error("Could not save the pasted image to Railway storage. Upload it as a file instead.");
+  }
+  return stored;
 }
 
 export async function uploadFromUrls(urls: string[]): Promise<string[]> {

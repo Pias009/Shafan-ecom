@@ -61,7 +61,7 @@ All analytics events go through the GTM data layer via `src/lib/datalayer.ts`. `
 `getHomePageData()` in `src/lib/products.ts` fetches all home sections in parallel. The `isDummyProduct()` check in `HomeClient.tsx` filters out seed data products by name/brand. Products must pass `hasValidPrice(p, selectedCountry)` before being rendered anywhere on the client.
 
 ### Image Handling
-New images (admin uploads via `/api/admin/upload`, and product images imported from URLs) go to the Railway Storage Bucket through `src/lib/storage.ts` and are served by `/api/media/[...path]` (buckets are private; `?w=` returns a resized WebP that is cached back into the bucket). Existing images stay on Cloudinary; `getOptimizedUrl` in `src/lib/cloudinary-url.ts` handles both hosts. Without the bucket variables (`BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`) uploads fall back to Cloudinary. The global `next.config.ts` allows all remote image hosts. The `img` tag in `globals.css` has `pointer-events: none` and `user-drag: none` for content protection — this is intentional and must not be changed.
+New images (admin uploads via `/api/admin/upload`, and product images imported from URLs) go only to the Railway Storage Bucket through `src/lib/storage.ts` and are served by `/api/media/[...path]` (buckets are private; `?w=` returns a resized WebP that is cached back into the bucket). Existing images stay on Cloudinary; `getOptimizedUrl` in `src/lib/cloudinary-url.ts` handles both hosts. Without the bucket variables (`BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`) uploads fail; there is no Cloudinary fallback, and image bytes (data: URIs) must never be saved to MongoDB. The global `next.config.ts` allows all remote image hosts. The `img` tag in `globals.css` has `pointer-events: none` and `user-drag: none` for content protection — this is intentional and must not be changed.
 
 ### Hosting (Railway)
 Deployed on Railway: `npm run build` (a `postbuild` step copies static files into `.next/standalone`) then `npm start` (`scripts/start.mjs` runs the standalone server on `PORT`). Cron jobs run from a separate Railway service with `npm run cron` (`scripts/cron.mjs`) every 10 minutes. Visitor country comes from `x-vercel-ip-country` or Cloudflare's `cf-ipcountry`. Full setup and variable list: `docs/railway-env-vars.md`.
@@ -71,4 +71,4 @@ See `vercel.env.example` for the full list. Critical ones:
 - `DATABASE_URL` — MongoDB connection string
 - `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
 - `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-- `CLOUDINARY_*` — image uploads
+- `BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` — image uploads (Railway bucket)

@@ -52,7 +52,6 @@ export async function GET(req: Request) {
           unitPrice: true,
           nameSnapshot: true,
           imageSnapshot: true,
-          categoryNameSnapshot: true,
         } 
       },
       store: { select: { code: true, name: true, country: true } },
