@@ -370,15 +370,23 @@ export async function DELETE(
       );
     }
 
-    // Redemptions are order history (and per-customer limits) — keep them.
+    // Used codes are archived, not removed: redemptions are order history and
+    // power once-per-customer limits (e.g. the welcome code). Archived codes are
+    // off everywhere (checkout, product-card chips, popups) and hidden from the
+    // default admin list; they stay under the "Archived" filter.
     if (usageCount > 0) {
+      await prisma.discount.update({
+        where: { id },
+        data: { active: false, status: "ARCHIVED", popupEnabled: false, autoApply: false },
+      });
+      revalidateOfferSurfaces();
       return NextResponse.json(
         {
-          error: `${label} has been used on ${usageCount} order${usageCount === 1 ? "" : "s"}`,
+          message: `${label} archived - used on ${usageCount} order${usageCount === 1 ? "" : "s"}, so it's kept for order history`,
+          archived: true,
           usageCount,
-          suggestion: "Deactivate it instead so order history stays intact",
         },
-        { status: 409 }
+        { status: 200 }
       );
     }
 

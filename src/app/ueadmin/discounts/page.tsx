@@ -111,7 +111,7 @@ export default function DiscountsPage() {
         setDeleteId(null);
         return;
       }
-      toast.success(`${label} deleted`);
+      toast.success(data.message || `${label} deleted`, { duration: data.archived ? 6000 : 3000 });
       setDeleteId(null);
       fetchDiscounts();
     } catch (error) {
@@ -356,7 +356,8 @@ export default function DiscountsPage() {
             </h3>
             {pendingDelete?.name && <p className="text-sm text-gray-500 mb-4">{pendingDelete.name}</p>}
             <p className="text-gray-600 mb-6">
-              This action cannot be undone. The discount will be permanently deleted.
+              If no order has used it, it's deleted permanently. If customers already used it, it's archived instead
+              (switched off and moved to the Archived filter) so order history is kept.
             </p>
             <div className="flex gap-3 justify-end">
               <button

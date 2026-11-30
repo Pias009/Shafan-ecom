@@ -60,6 +60,15 @@ export async function GET(req: NextRequest) {
     where.AND = [
       { maxUses: { not: null } },
     ];
+  } else if (status === "draft") {
+    where.status = "DRAFT";
+  }
+
+  // Deleting a code that orders used archives it; show those only under "Archived".
+  if (status === "archived") {
+    where.status = "ARCHIVED";
+  } else if (status !== "draft") {
+    where.NOT = { status: "ARCHIVED" };
   }
 
   // Filter by discount type
