@@ -16,6 +16,21 @@ import type { PublicPopupBanner } from "@/lib/popup-banner";
 
 const SEEN_KEY = "site_popup_seen";
 const SHOW_DELAY_MS = 1200;
+const IMAGE_TIMEOUT_MS = 10000;
+
+/**
+ * Image URL sized for this screen (the popup is at most 760px wide). Our own
+ * bucket images (/api/media/...) are loaded from the current site, so they work
+ * whichever server the visitor's DNS sends www to.
+ */
+function popupImageSrc(image: string): string {
+  const cssWidth = Math.min(760, window.innerWidth * 0.92);
+  const width = Math.round(cssWidth * Math.min(window.devicePixelRatio || 1, 2));
+  let url = image;
+  const mediaAt = url.indexOf("/api/media/uploads/");
+  if (mediaAt > 0 && /^https?:\/\//.test(url)) url = url.slice(mediaAt);
+  return getOptimizedUrl(url, width);
+}
 // Shown on the checkout page (/cart) too, but never mid-payment or on the
 // order-confirmation page.
 const BLOCKED_PREFIXES = ["/checkout/payment", "/checkout/success"];
@@ -54,20 +69,37 @@ export default function SitePopupBanner() {
         } catch {
           return; // storage blocked — can't guarantee "once", so don't show
         }
-        // Warm the image so it appears fully drawn, not loading.
+        // Open only once the image has loaded (and after the short delay), so the
+        // visitor never sees an empty popup. If it fails or is too slow, don't
+        // show it and don't mark it seen, so it's tried again on the next visit.
+        const src = popupImageSrc(next.image);
+        const shownAfter = Date.now() + SHOW_DELAY_MS;
         const img = new Image();
-        img.src = getOptimizedUrl(next.image, 1200);
-        timer = setTimeout(() => {
-          if (cancelled) return;
-          // Don't open over a checkout the visitor navigated to meanwhile.
-          if (BLOCKED_PREFIXES.some((p) => pathRef.current?.startsWith(p))) return;
-          setBanner(next);
-          setOpen(true);
-          try {
-            localStorage.setItem(SEEN_KEY, next.key);
-          } catch {}
-          trackPromotion("view_promotion", { id: next.key, name: next.code || "popup", creative: next.image });
-        }, SHOW_DELAY_MS);
+        let settled = false;
+        const giveUp = setTimeout(() => {
+          settled = true;
+        }, IMAGE_TIMEOUT_MS);
+        img.onload = () => {
+          if (settled || cancelled) return;
+          settled = true;
+          clearTimeout(giveUp);
+          timer = setTimeout(() => {
+            if (cancelled) return;
+            // Don't open over a checkout the visitor navigated to meanwhile.
+            if (BLOCKED_PREFIXES.some((p) => pathRef.current?.startsWith(p))) return;
+            setBanner({ ...next, image: src });
+            setOpen(true);
+            try {
+              localStorage.setItem(SEEN_KEY, next.key);
+            } catch {}
+            trackPromotion("view_promotion", { id: next.key, name: next.code || "popup", creative: next.image });
+          }, Math.max(0, shownAfter - Date.now()));
+        };
+        img.onerror = () => {
+          settled = true;
+          clearTimeout(giveUp);
+        };
+        img.src = src;
       })
       .catch(() => {});
 
@@ -162,7 +194,7 @@ export default function SitePopupBanner() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- natural aspect ratio, sized by viewport */}
               <img
-                src={getOptimizedUrl(banner.image, 1200)}
+                src={banner.image}
                 alt={banner.code ? `Offer — use code ${banner.code}` : "Special offer"}
                 className="block h-auto w-auto max-h-[85vh] max-w-[min(92vw,760px)] select-none"
               />
