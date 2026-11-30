@@ -93,6 +93,29 @@ function initCountryInputs(saved: CountryAmounts, fallback?: number | null): Rec
 export function DiscountForm({ initialData, isEditing = false }: DiscountFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  // Validation/save error shown next to the Create button, plus the field it's about.
+  const [formError, setFormError] = useState<{ message: string; field?: string } | null>(null);
+
+  const focusField = (field?: string) => {
+    if (!field) return;
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const input = el.matches("input, select, textarea") ? el : el.querySelector<HTMLElement>("input:not([disabled]), select, textarea");
+      input?.focus({ preventScroll: true });
+    });
+  };
+
+  // The form is long and toasts appear at the top of the screen, so a failed check
+  // used to look like a dead button. Show it by the button and jump to the field.
+  const fail = (message: string, field?: string) => {
+    setFormError({ message, field });
+    toast.error(message);
+    focusField(field);
+  };
+  const errorRing = (field: string) =>
+    formError?.field === field ? " border-red-500 ring-2 ring-red-400" : "";
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
@@ -181,6 +204,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
   }, []);
 
   const handleInputChange = (field: keyof DiscountFormData, value: any) => {
+    setFormError(null);
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -328,8 +352,10 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       };
     });
   };
-  const setCountryInput = (field: "countryValues" | "countryMinOrders" | "countryMaxLimits", code: string, v: string) =>
+  const setCountryInput = (field: "countryValues" | "countryMinOrders" | "countryMaxLimits", code: string, v: string) => {
+    setFormError(null);
     setForm((prev) => ({ ...prev, [field]: { ...prev[field], [code]: v } }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -338,12 +364,12 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
     try {
       // Validation
       if (!form.name.trim()) {
-        toast.error("Discount name is required");
+        fail("Discount name is required", "name");
         return;
       }
 
       if (form.countries.length === 0) {
-        toast.error("Turn on at least one country");
+        fail("Turn on at least one country", "countries");
         return;
       }
 
@@ -352,11 +378,11 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         for (const c of enabledCountries) {
           const v = Number(form.countryValues[c.code]);
           if (!(v > 0)) {
-            toast.error(`Enter the discount for ${c.name} (${c.currency}), or turn that country off`);
+            fail(`Enter the discount for ${c.name} (${c.currency}), or turn that country off`, `value-${c.code}`);
             return;
           }
           if (form.discountType === "PERCENTAGE" && v > 100) {
-            toast.error(`${c.name}: percentage cannot exceed 100`);
+            fail(`${c.name}: percentage cannot exceed 100`, `value-${c.code}`);
             return;
           }
         }
@@ -368,13 +394,13 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         form.brandIds.length === 0 &&
         form.categoryIds.length === 0
       ) {
-        toast.error("Tick \"Apply to all products\" or select the products, brands or categories this code is for");
+        fail("Tick \"Apply to all products\" or select the products, brands or categories this code is for", "scope");
         return;
       }
 
       const popupError = popupBannerError(form, !!form.code.trim());
       if (popupError) {
-        toast.error(popupError);
+        fail(popupError, "popup");
         return;
       }
 
@@ -401,7 +427,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       router.push("/ueadmin/discounts");
     } catch (error) {
       console.error("Error saving discount:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to save discount");
+      fail(error instanceof Error ? error.message : "Failed to save discount");
     } finally {
       setLoading(false);
     }
@@ -421,8 +447,9 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
             <input
               type="text"
               value={form.name}
+              data-field="name"
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500${errorRing("name")}`}
               placeholder="e.g., Summer Sale 2024"
             />
           </div>
@@ -473,7 +500,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         </div>
 
         {/* Per-country settings */}
-        <div className="space-y-2">
+        <div className="space-y-2" data-field="countries">
           <div className="flex items-center justify-between">
             <div>
               <span className="block text-sm font-semibold text-gray-900">Countries &amp; amounts</span>
@@ -557,9 +584,10 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
                           max={field === "countryValues" && form.discountType === "PERCENTAGE" ? 100 : undefined}
                           disabled={!on}
                           value={form[field][c.code] ?? ""}
+                          data-field={field === "countryValues" ? `value-${c.code}` : undefined}
                           onChange={(e) => setCountryInput(field, c.code, e.target.value)}
                           placeholder={placeholder}
-                          className="w-full px-2 py-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-300"
+                          className={`w-full px-2 py-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-300${field === "countryValues" ? errorRing(`value-${c.code}`) : ""}`}
                         />
                         <span className={`text-[11px] font-semibold w-8 shrink-0 ${on ? "text-gray-500" : "text-gray-300"}`}>{suffix}</span>
                       </div>
@@ -720,7 +748,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       </div>
 
       {/* Product Selection */}
-      <div className="bg-white rounded-lg shadow p-6 space-y-4">
+      <div data-field="scope" className={`bg-white rounded-lg shadow p-6 space-y-4${errorRing("scope")}`}>
         <h2 className="text-lg font-semibold text-gray-900">Products</h2>
 
         <label className="flex items-center gap-2 cursor-pointer">
@@ -1051,6 +1079,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       )}
 
       {/* Popup Banner */}
+      <div data-field="popup" className={formError?.field === "popup" ? "rounded-lg ring-2 ring-red-400" : undefined}>
       <PopupBannerFields
         value={{
           popupEnabled: form.popupEnabled,
@@ -1061,6 +1090,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
         onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
         couponCode={form.code}
       />
+      </div>
 
       {/* Status */}
       <div className="bg-white rounded-lg shadow p-6 space-y-4">
@@ -1098,6 +1128,18 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
       </div>
 
       {/* Submit */}
+      {formError && (
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span>
+            <strong className="font-semibold">Can&apos;t save yet:</strong> {formError.message}
+          </span>
+          {formError.field && (
+            <button type="button" onClick={() => focusField(formError.field)} className="shrink-0 font-semibold underline underline-offset-2">
+              Show me
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex gap-4 justify-end">
         <button
           type="button"

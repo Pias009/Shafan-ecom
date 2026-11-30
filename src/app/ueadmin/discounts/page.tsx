@@ -212,6 +212,9 @@ export default function DiscountsPage() {
             <div className="p-8 text-center text-gray-500">No discounts found</div>
           ) : (
             <>
+              {/* Scrolls sideways when the screen is narrower than the table; the
+                  Actions column stays pinned so Edit / Copy / Delete are always clickable. */}
+              <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-gray-100 border-b">
                   <tr>
@@ -224,7 +227,7 @@ export default function DiscountsPage() {
                     <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Usage</th>
                     <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Valid</th>
                     <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Status</th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Actions</th>
+                    <th className="sticky right-0 bg-gray-100 px-6 py-3 text-left text-sm font-semibold text-gray-700 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -294,7 +297,8 @@ export default function DiscountsPage() {
                           {discount.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-sm flex gap-2">
+                      <td className="sticky right-0 bg-white px-6 py-4 text-sm shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)]">
+                        <div className="flex gap-3">
                         <Link
                           href={`/ueadmin/discounts/${discount.id}/edit`}
                           className="text-blue-600 hover:text-blue-800"
@@ -311,14 +315,18 @@ export default function DiscountsPage() {
                         <button
                           onClick={() => setDeleteId(discount.id)}
                           className="text-red-600 hover:text-red-800"
+                          title="Delete"
+                          aria-label={`Delete ${discount.code || discount.name}`}
                         >
                           <Trash2 size={18} />
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
 
               {/* Pagination */}
               <div className="px-6 py-4 border-t bg-gray-50 flex justify-between items-center">
