@@ -46,6 +46,16 @@
   --font-mono: var(--font-body);
 }
 
+/* Tailwind v4 gives buttons the arrow cursor; show the hand on anything clickable.
+   In the base layer so utilities such as cursor-wait still override it. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+}
+
 /* Background: pristine, crisp luxury alabaster with zero tint clashing */
 body {
   font-family: var(--font-body);

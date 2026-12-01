@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminApiSession } from "@/lib/admin-session";
 import { parsePopupInput, popupChanged } from "@/lib/popup-banner";
 import { cleanCountryAmounts, cleanPaymentMethods } from "@/lib/coupon";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { refreshOfferPrices } from "@/lib/revalidate-offers";
 
@@ -217,18 +216,18 @@ export async function PUT(
     if (discountType !== undefined) updateData.discountType = discountType;
     if (value !== undefined) updateData.value = value;
     if (maxLimitAmount !== undefined) updateData.maxLimitAmount = maxLimitAmount;
-    // Per-country amounts; null clears (Prisma.DbNull for a Json field).
-    if (countryMaxLimits !== undefined) updateData.countryMaxLimits = cleanCountryAmounts(countryMaxLimits) ?? Prisma.DbNull;
+    // Per-country amounts; null clears. MongoDB rejects Prisma.DbNull, so pass plain null.
+    if (countryMaxLimits !== undefined) updateData.countryMaxLimits = cleanCountryAmounts(countryMaxLimits);
     if (body.countryValues !== undefined) {
       const countryValues = cleanCountryAmounts(body.countryValues);
       const typeToUse = discountType || existingDiscount.discountType;
       if (typeToUse === "PERCENTAGE" && countryValues && Object.values(countryValues).some((v) => v > 100)) {
         return NextResponse.json({ error: "A country's percentage cannot exceed 100" }, { status: 400 });
       }
-      updateData.countryValues = countryValues ?? Prisma.DbNull;
+      updateData.countryValues = countryValues;
     }
     if (body.paymentMethods !== undefined) updateData.paymentMethods = cleanPaymentMethods(body.paymentMethods);
-    if (body.countryMinOrders !== undefined) updateData.countryMinOrders = cleanCountryAmounts(body.countryMinOrders) ?? Prisma.DbNull;
+    if (body.countryMinOrders !== undefined) updateData.countryMinOrders = cleanCountryAmounts(body.countryMinOrders);
     if (applyToAll !== undefined) updateData.applyToAll = applyToAll;
     if (minimumOrderValue !== undefined) updateData.minimumOrderValue = minimumOrderValue;
     if (startDateObj !== undefined) updateData.startDate = startDateObj;
@@ -404,7 +403,15 @@ export async function DELETE(
       { message: `${label} deleted` },
       { status: 200 }
     );
-  } catch (error) {
+  } catch (error: any) {
+    // A second delete request that arrives while the first is finishing
+    if (error?.code === "P2025") {
+      return NextResponse.json({ message: "Discount already deleted" }, { status: 200 });
+    }
+    // Two deletes ran at the same moment and MongoDB let only one of them write
+    if (error?.code === "P2034") {
+      return NextResponse.json({ error: "This discount is already being deleted. Refresh the list." }, { status: 409 });
+    }
     console.error("Error deleting discount:", error);
     return NextResponse.json(
       { error: "Failed to delete discount", detail: error instanceof Error ? error.message.slice(0, 200) : undefined },

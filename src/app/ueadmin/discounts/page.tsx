@@ -49,6 +49,7 @@ export default function DiscountsPage() {
   const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -95,7 +96,8 @@ export default function DiscountsPage() {
   }, [page, statusFilter, searchTerm]);
 
   const handleDelete = async (id: string) => {
-    if (!deleteId) return;
+    if (!deleteId || deleting) return;
+    setDeleting(true);
     const target = discounts.find((d) => d.id === id);
     const label = target?.code || target?.name || "Discount";
 
@@ -117,6 +119,8 @@ export default function DiscountsPage() {
     } catch (error) {
       console.error("Error deleting discount:", error);
       toast.error(`Couldn't delete ${label}: network error, try again`);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -376,7 +380,8 @@ export default function DiscountsPage() {
               </button>
               <button
                 onClick={() => handleDelete(deleteId)}
-                className="px-4 py-2 text-white bg-red-600 rounded-lg hover:bg-red-700"
+                disabled={deleting}
+                className="px-4 py-2 text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Delete
               </button>

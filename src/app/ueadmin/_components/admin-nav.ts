@@ -126,6 +126,8 @@ export function breadcrumbsFor(pathname: string): { label: string; href: string 
     const href = "/" + parts.slice(0, i + 1).join("/");
     const known = ALL_ITEMS.find((it) => it.href === href);
     const seg = decodeURIComponent(parts[i]);
+    // ".../<id>/edit" pages have no page at ".../<id>", so don't link to it (it 404s)
+    if (/^[a-f0-9]{24}$/i.test(seg) && parts[i + 1] === "edit") continue;
     const label = known?.label
       ?? SEGMENT_LABELS[seg]
       ?? (/^[a-f0-9]{24}$/i.test(seg) ? `#${seg.slice(-8).toUpperCase()}` : seg.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
