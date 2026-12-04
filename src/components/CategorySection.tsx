@@ -55,10 +55,10 @@ function getCategoryFallbackImage(name: string, idx: number): string {
   if (n.includes("eye")) return "/images/categories/eyecare.jpg";
   if (n.includes("sun") || n.includes("spf")) return "/images/categories/suncare.jpg";
   if (n.includes("makeup") || n.includes("lipstick") || n.includes("cosmetic")) {
-    return "https://res.cloudinary.com/dvdyut9xh/image/upload/v1789661808/ecommerce/products/r8xcvbpksnxxootik6j4_d5d541.jpg";
+    return "https://www.shanfaglobal.com/api/media/uploads/migrated/2e/2e1e86f33e9c71e1b710d876f05192ed88f6f349.jpg";
   }
   if (n.includes("fragran") || n.includes("perfume") || n.includes("scent")) {
-    return "https://res.cloudinary.com/dvdyut9xh/image/upload/v1789308549/ecommerce/products/ovcphgu3uyhi95tzq27u_grkjov_bdu49j.jpg";
+    return "https://www.shanfaglobal.com/api/media/uploads/migrated/f3/f324235cb5b9cfa3a81745e01deaa0e9e0ad05a3.jpg";
   }
   return defaultCategories[idx % defaultCategories.length]?.image || "/images/categories/serums.jpg";
 }
