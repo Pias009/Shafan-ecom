@@ -20,9 +20,9 @@ const FACES = ["rotateY(0deg)", "rotateY(90deg)", "rotateY(180deg)", "rotateY(-9
 function lockedCopy(remaining: number, isArabic: boolean) {
   if (isArabic) {
     const n = remaining === 1 ? "منتجاً واحداً آخر" : remaining === 2 ? "منتجين آخرين" : `${remaining} منتجات أخرى`;
-    return `أضف ${n} واحصل على صندوق مفاجآت مجاناً`;
+    return `أضف ${n} واحصل على هدية مجانية`;
   }
-  return `Add ${remaining} more item${remaining === 1 ? "" : "s"} & get a Mystery Box FREE`;
+  return `Add ${remaining} more item${remaining === 1 ? "" : "s"} & get a Gift Item FREE`;
 }
 
 function MysteryCube({ unlocked, reduce }: { unlocked: boolean; reduce: boolean }) {
@@ -139,14 +139,14 @@ export function MysteryBoxPromo({ units, isArabic }: { units: number; isArabic: 
               }`}
             >
               {unlocked ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <Sparkles className="h-3.5 w-3.5" />}
-              {unlocked ? (isArabic ? "تم فتح المكافأة" : "Reward unlocked") : isArabic ? "صندوق المفاجآت" : "Mystery Box"}
+              {unlocked ? (isArabic ? "تم فتح المكافأة" : "Reward unlocked") : isArabic ? "منتج هدية" : "Gift Item"}
             </p>
 
             <h3 id="mystery-box-title" aria-live="polite" className="mt-1 text-sm font-black leading-snug text-white sm:text-base">
               {unlocked
                 ? isArabic
-                  ? "صندوق مفاجآت مجاني يُشحن مع طلبك"
-                  : "A FREE Mystery Box ships with this order"
+                  ? "هدية مجانية تُشحن مع طلبك"
+                  : "A FREE Gift Item ships with this order"
                 : lockedCopy(remaining, isArabic)}
             </h3>
 
@@ -155,7 +155,7 @@ export function MysteryBoxPromo({ units, isArabic }: { units: number; isArabic: 
               aria-valuemin={0}
               aria-valuemax={threshold}
               aria-valuenow={count}
-              aria-label={isArabic ? "التقدم نحو صندوق المفاجآت" : "Progress to free Mystery Box"}
+              aria-label={isArabic ? "التقدم نحو الهدية المجانية" : "Progress to free Gift Item"}
               className="mt-3 flex gap-1.5"
             >
               {Array.from({ length: threshold }, (_, i) => (

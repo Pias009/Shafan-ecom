@@ -4,7 +4,7 @@
 // Kill switch: NEXT_PUBLIC_MYSTERY_BOX_PROMO=false.
 export const MYSTERY_BOX_PROMO = {
   id: "mystery_box_v1",
-  name: "Free Mystery Box",
+  name: "Free Gift Item",
   enabled: process.env.NEXT_PUBLIC_MYSTERY_BOX_PROMO !== "false",
   threshold: Number(process.env.NEXT_PUBLIC_MYSTERY_BOX_THRESHOLD) || 3,
 };
