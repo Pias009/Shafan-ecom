@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Package, Truck, CheckCircle2, RotateCcw,
   Loader2, ShoppingBag, ChevronDown, CreditCard, MapPin, ExternalLink,
-  Gift, Copy, Check
+  Gift, Copy, Check, Clock
 } from "lucide-react";
 import Link from "next/link";
 
@@ -150,14 +150,14 @@ export default function AccountDashboardClient() {
       {/* Stats Grid */}
       <div className="grid grid-cols-4 gap-1">
         {[
-          { label: "Pending", value: stats.pending, icon: Loader2, color: "text-yellow-600", bg: "bg-yellow-50", spin: true },
+          { label: "Pending", value: stats.pending, icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50" },
           { label: "Shipped", value: stats.shipped, icon: Truck, color: "text-blue-600", bg: "bg-blue-50" },
           { label: "Delivered", value: stats.delivered, icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50" },
           { label: "Refunded", value: stats.refunded, icon: RotateCcw, color: "text-red-600", bg: "bg-red-50" },
         ].map((stat, i) => (
           <div key={i} className="glass-panel border border-black/5 rounded-lg py-2 px-0.5 flex flex-col items-center justify-center text-center shadow-sm">
             <div className={`p-1 rounded ${stat.bg}`}>
-              <stat.icon className={`w-4 h-4 ${stat.color} ${(stat as any).spin ? "animate-spin" : ""}`} />
+              <stat.icon className={`w-4 h-4 ${stat.color}`} />
             </div>
             <div className="text-[9px] font-black text-black">{stat.value}</div>
             <div className="text-[5px] font-bold uppercase tracking-wider text-black/40">{stat.label}</div>

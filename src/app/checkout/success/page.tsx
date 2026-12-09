@@ -46,7 +46,16 @@ function SuccessContent() {
   const isCOD = searchParams?.get("cod") === "true";
   const clearCart = useCartStore((state) => state.clearCart);
 
-  const redirectUrl = `/account/orders`;
+  // Once the order is known, land on its own dashboard page (items, payment,
+  // status timeline). Guests have no session, so the order page needs the
+  // order email to authorise them.
+  const redirectUrl = useMemo(() => {
+    if (!orderId) return `/account/orders`;
+    const guestEmail = orderData?.email;
+    return guestEmail
+      ? `/account/orders/${orderId}?email=${encodeURIComponent(guestEmail)}`
+      : `/account/orders/${orderId}`;
+  }, [orderId, orderData?.email]);
 
   const confetti = useMemo(
     () =>
