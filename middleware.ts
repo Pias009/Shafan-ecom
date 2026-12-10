@@ -1,5 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { ADMIN_COOKIE, verifyAdminToken } from '@/lib/admin-token'
+import { getMaintenance, isOpenWhileLocked, MAINTENANCE_PAGE } from '@/lib/maintenance'
 
 const DEFAULT_SECRET_PATH = '/master-shanfa-global-secure';
 const SECRET_PATH = process.env.SECRET_LOCK_PATH || DEFAULT_SECRET_PATH;
@@ -23,6 +24,22 @@ export async function middleware(req: NextRequest) {
                     pathname.startsWith('/api/payments/')
   const isNextInternal = pathname.startsWith('/_next/')
   const isLockStatusApi = pathname === '/api/lock/status'
+
+  // 0. MAINTENANCE LOCK - before every bypass below (bots, webhooks, admin), so nothing slips past
+  const maintenance = getMaintenance()
+  if (maintenance.locked) {
+    const isPublicFile = isStaticAsset && !pathname.startsWith('/ueadmin')
+    if (!isOpenWhileLocked(pathname) && !isPublicFile && !isNextInternal) {
+      return lockedResponse(req, isApi)
+    }
+  } else if (pathname === '/maintenance') {
+    // The lock page refreshes itself, so this is where waiting visitors get let back in.
+    const home = url.searchParams.get('from') === 'admin' ? '/ueadmin' : '/'
+    return NextResponse.redirect(new URL(home, req.url))
+  }
+
+  // Only in the matcher so the lock can close it; NextAuth handles the rest itself.
+  if (pathname.startsWith('/api/auth')) return NextResponse.next()
 
   // CORS for all API routes — lets the mobile app (and browser-based test clients
   // like Flutter Web) read/write the API without preflight blocking
@@ -266,6 +283,20 @@ function getLockedPage(): string {
   `
 }
 
+function lockedResponse(req: NextRequest, isApi: boolean): NextResponse {
+  // 503 + Retry-After tells Google the outage is temporary; no-store so the page never outlives the lock.
+  const headers = { 'Retry-After': '3600', 'Cache-Control': 'no-store' }
+  if (isApi) {
+    if (req.method === 'OPTIONS') return applyCorsHeaders(new NextResponse(null, { status: 204 }), req)
+    const body = { error: 'maintenance', message: 'The site is under maintenance. Please try again later.' }
+    return applyCorsHeaders(NextResponse.json(body, { status: 503, headers }), req)
+  }
+  return new NextResponse(MAINTENANCE_PAGE, {
+    status: 503,
+    headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+  })
+}
+
 export function getSecretPath(): string {
   return SECRET_PATH;
 }
@@ -291,5 +322,6 @@ export const config = {
   matcher: [
     '/((?!api/auth|api/feed/google|api/feed/meta|api/media|_next/static|_next/image|favicon.ico|public|images|icons|fonts).*)',
     '/ueadmin/:path*',
+    '/api/auth/:path*',
   ],
 };

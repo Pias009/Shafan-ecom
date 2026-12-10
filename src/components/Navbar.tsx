@@ -237,7 +237,7 @@ export function Navbar() {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
+        className={`fixed top-[var(--maintenance-bar,0px)] left-0 right-0 z-40 transition-all duration-300 ${
           scrolled ? "bg-[#540434]/95 backdrop-blur-md shadow-md text-white border-b border-pink-900/30" : "bg-[#540434]/95 backdrop-blur-md text-white border-b border-pink-400/20"
         } ${
           mobileOpen

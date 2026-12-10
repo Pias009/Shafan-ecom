@@ -14,6 +14,7 @@ import { GAProvider } from "@/components/GAProvider";
 import { MetaPixelProvider } from "@/components/MetaPixelProvider";
 import ContentProtection from "@/components/ContentProtection";
 import ReferralTracker from "@/components/ReferralTracker";
+import MaintenanceBanner from "@/components/MaintenanceBanner";
 
 // Self-hosted (Fontsource variable fonts, OFL) instead of next/font/google:
 // the Google fetch at build time broke Vercel builds when Google changed its
@@ -89,6 +90,7 @@ export default function RootLayout({
         <meta httpEquiv="Permissions-Policy" content="camera=(self), microphone=(self), geolocation=()" />
       </head>
       <body className="antialiased">
+        <MaintenanceBanner />
         <Providers>
           <MainStoreLayout>
             <Suspense fallback={<div className="flex-1 flex items-center justify-center min-h-[60vh]"><Loader2 className="w-8 h-8 animate-spin text-emerald-600" /></div>}>

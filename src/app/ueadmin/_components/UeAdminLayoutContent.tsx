@@ -92,7 +92,7 @@ export function UeAdminLayoutContent({ user, children }: { user: AdminUser | nul
   return (
     <AdminSessionProvider user={user}>
       <div
-        className="admin-scope flex h-dvh overflow-hidden bg-[#F6F7F9] text-slate-900 select-text"
+        className="admin-scope flex h-[calc(100dvh-var(--maintenance-bar,0px))] overflow-hidden bg-[#F6F7F9] text-slate-900 select-text"
         data-admin-panel="true"
         data-lenis-prevent="true"
       >
@@ -108,7 +108,7 @@ export function UeAdminLayoutContent({ user, children }: { user: AdminUser | nul
           aria-hidden={!mobileOpen}
         />
         <div
-          className={`fixed inset-y-0 left-0 z-50 shadow-2xl transition-transform duration-200 ease-out lg:hidden ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+          className={`fixed bottom-0 left-0 top-[var(--maintenance-bar,0px)] z-50 shadow-2xl transition-transform duration-200 ease-out lg:hidden ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
         >
           <AdminSidebar
             onClose={() => setMobileOpen(false)}

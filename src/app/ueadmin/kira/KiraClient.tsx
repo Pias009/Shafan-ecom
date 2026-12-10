@@ -358,7 +358,7 @@ export function KiraClient() {
   if (!ready) return <div className="fixed inset-0 bg-[#0B0C0E]" />;
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#0B0C0E] text-[#ECEAE4] antialiased">
+    <div className="fixed inset-x-0 bottom-0 top-[var(--maintenance-bar,0px)] flex flex-col overflow-hidden bg-[#0B0C0E] text-[#ECEAE4] antialiased">
       <div className={`flex min-h-0 flex-1 flex-col transition-[filter,opacity] duration-300 ${isLocked ? 'pointer-events-none select-none opacity-25 blur-sm' : ''}`}>
         {/* ===================== Top bar ===================== */}
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1E2025] px-3 sm:px-5">

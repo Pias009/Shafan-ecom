@@ -49,6 +49,7 @@ Webhook URLs the providers call:
 | Variable | | Where to get it | Used for |
 |---|---|---|---|
 | `ACTIVE_ADMIN_PANELS` | 🔴 | `true` | Without it `/ueadmin` returns 403 |
+| `MAINTENANCE_LOCK_AT` | | ISO time, e.g. `2026-12-11T18:00:00Z` | Locks the store and admin at this time; a countdown bar shows for the 12 hours before. Delete it to cancel or unlock |
 | `ADMIN_SESSION_SECRET` | 🟠🔒 | Copy from Vercel, or `openssl rand -base64 32` | Signs the `admin-session` cookie (falls back to `NEXTAUTH_SECRET`) |
 | `ADMIN_EMAIL` | 🟠 | Your inbox | New-order / payment alert emails |
 | `CRON_SECRET` | 🔴🔒 | Copy from Vercel, or `openssl rand -hex 32` | Protects `/api/cron/*`; your Railway cron must send it as `Bearer` |
