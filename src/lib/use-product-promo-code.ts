@@ -3,31 +3,33 @@
 import { useEffect, useState } from "react";
 
 // One fetch per country, shared by every product card on the page.
-type Codes = Record<string, string>;
-const resolved = new Map<string, Codes>();
-const pending = new Map<string, Promise<Codes>>();
+type PromoData = { codes: Record<string, string[]>; all: string[] };
+const EMPTY: PromoData = { codes: {}, all: [] };
+const NONE: string[] = [];
+const resolved = new Map<string, PromoData>();
+const pending = new Map<string, Promise<PromoData>>();
 
-function loadCodes(country: string): Promise<Codes> {
+function loadCodes(country: string): Promise<PromoData> {
   let p = pending.get(country);
   if (!p) {
     p = fetch(`/api/products/promo-codes?country=${encodeURIComponent(country)}`)
-      .then((r) => (r.ok ? r.json() : { codes: {} }))
-      .then((data: { codes?: Codes }) => {
-        const codes = data.codes || {};
-        resolved.set(country, codes);
-        return codes;
+      .then((r) => (r.ok ? r.json() : EMPTY))
+      .then((data: Partial<PromoData>) => {
+        const value: PromoData = { codes: data.codes || {}, all: data.all || [] };
+        resolved.set(country, value);
+        return value;
       })
       .catch(() => {
         pending.delete(country); // allow a retry on the next mount
-        return {};
+        return EMPTY;
       });
     pending.set(country, p);
   }
   return p;
 }
 
-/** The promo code advertised for this product in `country`, or null. Pass a null country to skip. */
-export function useProductPromoCode(productId: string, country: string | null): string | null {
+/** Promo codes advertised for this product in `country` (product-specific first). Pass a null country to skip. */
+export function useProductPromoCodes(productId: string, country: string | null): string[] {
   // Bumped when the shared fetch lands, to re-render with the cached codes.
   const [, setLoaded] = useState(0);
 
@@ -40,5 +42,9 @@ export function useProductPromoCode(productId: string, country: string | null): 
     };
   }, [country]);
 
-  return (country && resolved.get(country)?.[productId]) || null;
+  const data = country ? resolved.get(country) : undefined;
+  if (!data) return NONE;
+  const own = data.codes[productId] || NONE;
+  if (!data.all.length) return own;
+  return [...new Set([...own, ...data.all])];
 }

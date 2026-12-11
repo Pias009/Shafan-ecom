@@ -53,6 +53,7 @@ interface DiscountFormData {
   maxUsesPerUser?: number;
   maxUsesPerOrder?: number;
   autoApply: boolean;
+  showOnProductCard: boolean;
   popupEnabled: boolean;
   popupImage: string;
   popupAction: "COPY_CODE" | "LINK" | "NONE";
@@ -152,6 +153,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
     maxUsesPerUser: initialData?.maxUsesPerUser || 1,
     maxUsesPerOrder: initialData?.maxUsesPerOrder || 1,
     autoApply: initialData?.autoApply || false,
+    showOnProductCard: initialData?.showOnProductCard || false,
     popupEnabled: initialData?.popupEnabled || false,
     popupImage: initialData?.popupImage || "",
     popupAction: initialData?.popupAction || "COPY_CODE",
@@ -1128,6 +1130,38 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
             </span>
           </span>
         </label>
+
+        <div className="flex items-start justify-between gap-4 pt-4 border-t border-gray-100">
+          <div className="text-sm text-gray-700">
+            <strong>Show code on product cards</strong>
+            <span className="block text-xs text-gray-500">
+              Puts {form.code ? <code className="font-mono font-semibold text-gray-700">{form.code.toUpperCase()}</code> : "this code"} as
+              a tag on the cards of every product it covers
+              {form.applyToAll ? " (all products, since it applies to the whole store)" : ""}. A product covered by several
+              codes shows them all. Only shown while the code is active, in date and in the customer&apos;s country.
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.showOnProductCard}
+            aria-label="Show code on product cards"
+            disabled={!form.code}
+            onClick={() => handleInputChange("showOnProductCard", !form.showOnProductCard)}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+              form.showOnProductCard && form.code ? "bg-blue-600" : "bg-gray-300"
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                form.showOnProductCard && form.code ? "translate-x-5" : "translate-x-0.5"
+              }`}
+            />
+          </button>
+        </div>
+        {!form.code && (
+          <p className="text-xs text-gray-400 -mt-2">Add a coupon code above to show it on product cards.</p>
+        )}
       </div>
 
       {/* Submit */}

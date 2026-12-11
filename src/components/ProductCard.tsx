@@ -9,7 +9,10 @@ import { hasValidPrice, resolveProductPrice } from "@/lib/product-utils";
 import { useCountryStore, useCountryStoreReady } from "@/lib/country-store";
 import { getOptimizedUrl } from "@/lib/cloudinary-url";
 import { useRouter } from "next/navigation";
-import { useProductPromoCode } from "@/lib/use-product-promo-code";
+import { useProductPromoCodes } from "@/lib/use-product-promo-code";
+
+// Chips shown on the image before collapsing the rest into "+N".
+const MAX_PROMO_CHIPS = 2;
 
 function isValidImageUrl(url: unknown): boolean {
   if (!url || typeof url !== "string") return false;
@@ -61,7 +64,9 @@ const ProductCardComponent = function ProductCard({
   const hasHydrated = useCountryStoreReady();
   const [justAdded, setJustAdded] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const promoCode = useProductPromoCode(product.id, hasHydrated ? selectedCountry : null);
+  const promoCodes = useProductPromoCodes(product.id, hasHydrated ? selectedCountry : null);
+  const shownPromoCodes = promoCodes.slice(0, MAX_PROMO_CHIPS);
+  const hiddenPromoCodes = promoCodes.slice(MAX_PROMO_CHIPS);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -176,19 +181,30 @@ const ProductCardComponent = function ProductCard({
             </span>
           </div>
 
-          {/* Promo code (Top-Right) */}
-          {promoCode && (
+          {/* Promo codes (Top-Right, stacked) */}
+          {shownPromoCodes.length > 0 && (
             <div
               style={{ transform: "translateZ(28px)" }}
-              className="absolute top-2 right-2 z-20 pointer-events-none max-w-[55%]"
+              className="absolute top-2 right-2 z-20 pointer-events-none max-w-[55%] flex flex-col items-end gap-0.5"
             >
-              <span
-                title={`Use code ${promoCode}`}
-                className="inline-flex items-center gap-0.5 max-w-full bg-white/95 border border-dashed border-[#890754]/60 text-[#890754] text-[7px] xs:text-[7.5px] sm:text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shadow-sm"
-              >
-                <Tag size={7} className="shrink-0 sm:w-2 sm:h-2" />
-                <span className="truncate">{promoCode}</span>
-              </span>
+              {shownPromoCodes.map((code) => (
+                <span
+                  key={code}
+                  title={`Use code ${code}`}
+                  className="inline-flex items-center gap-0.5 max-w-full bg-white/95 border border-dashed border-[#890754]/60 text-[#890754] text-[7px] xs:text-[7.5px] sm:text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shadow-sm"
+                >
+                  <Tag size={7} className="shrink-0 sm:w-2 sm:h-2" />
+                  <span className="truncate">{code}</span>
+                </span>
+              ))}
+              {hiddenPromoCodes.length > 0 && (
+                <span
+                  title={`Also: ${hiddenPromoCodes.join(", ")}`}
+                  className="inline-flex items-center bg-[#890754] text-white text-[7px] xs:text-[7.5px] sm:text-[8.5px] font-black tracking-wider px-1.5 py-0.5 rounded-md shadow-sm"
+                >
+                  +{hiddenPromoCodes.length} more
+                </span>
+              )}
             </div>
           )}
 

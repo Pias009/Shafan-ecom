@@ -131,6 +131,7 @@ export async function PUT(
       maxUses,
       active,
       autoApply,
+      showOnProductCard,
       uses,
       usageType,
       maxUsesPerUser,
@@ -241,6 +242,7 @@ export async function PUT(
       }
     }
     if (autoApply !== undefined) updateData.autoApply = autoApply;
+    if (showOnProductCard !== undefined) updateData.showOnProductCard = !!showOnProductCard;
     if (uses !== undefined) updateData.uses = uses;
     if (usageType !== undefined) updateData.usageType = usageType;
     if (maxUsesPerUser !== undefined) updateData.maxUsesPerUser = maxUsesPerUser;
@@ -376,7 +378,7 @@ export async function DELETE(
     if (usageCount > 0) {
       await prisma.discount.update({
         where: { id },
-        data: { active: false, status: "ARCHIVED", popupEnabled: false, autoApply: false },
+        data: { active: false, status: "ARCHIVED", popupEnabled: false, autoApply: false, showOnProductCard: false },
       });
       await refreshOfferPrices();
       return NextResponse.json(

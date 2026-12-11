@@ -1,32 +1,39 @@
 import { prisma } from "@/lib/prisma";
 import { isLiveFor } from "@/lib/popup-banner";
 
-// Which promo code (if any) to advertise on each product card. Only codes the
-// admin scoped to specific products, brands or categories are shown — a
-// whole-cart code would otherwise stamp every card on the site.
+// Which promo codes to advertise on product cards. Only codes the admin turned
+// "Show on product cards" on for are included. A product can carry several
+// codes; a whole-cart (applyToAll) code goes on every card.
 
-/** productId → coupon code, for codes that are live in `country`. */
-export async function getProductPromoCodes(country: string): Promise<Record<string, string>> {
+export interface ProductPromoCodes {
+  /** productId → codes scoped to that product (directly, by brand or by category). */
+  codes: Record<string, string[]>;
+  /** Codes that cover every product. */
+  all: string[];
+}
+
+/** Product-card promo codes that are live in `country`, newest first. */
+export async function getProductPromoCodes(country: string): Promise<ProductPromoCodes> {
   const upper = country.toUpperCase();
   const now = new Date();
 
   const discounts = await prisma.discount.findMany({
-    where: { active: true, status: "ACTIVE", applyToAll: false, code: { not: null } },
+    where: { active: true, status: "ACTIVE", showOnProductCard: true, code: { not: null } },
     select: {
       id: true, code: true, active: true, status: true, countries: true, startDate: true, endDate: true,
-      maxUses: true, uses: true, brandIds: true, updatedAt: true,
+      maxUses: true, uses: true, applyToAll: true, brandIds: true, updatedAt: true,
       productDiscounts: { select: { productId: true } },
       categoryDiscounts: { select: { categoryId: true } },
     },
-    // Oldest first, so a newer code overwrites an older one on the same product.
-    orderBy: { updatedAt: "asc" },
+    orderBy: { updatedAt: "desc" },
   });
 
   const live = discounts.filter((d) => d.code && isLiveFor(d, upper, now));
-  if (!live.length) return {};
+  if (!live.length) return { codes: {}, all: [] };
 
-  const brandIds = [...new Set(live.flatMap((d) => d.brandIds || []))];
-  const categoryIds = [...new Set(live.flatMap((d) => d.categoryDiscounts.map((c) => c.categoryId)))];
+  const scoped = live.filter((d) => !d.applyToAll);
+  const brandIds = [...new Set(scoped.flatMap((d) => d.brandIds || []))];
+  const categoryIds = [...new Set(scoped.flatMap((d) => d.categoryDiscounts.map((c) => c.categoryId)))];
 
   const [brandProducts, categoryProducts] = await Promise.all([
     brandIds.length
@@ -50,12 +57,26 @@ export async function getProductPromoCodes(country: string): Promise<Record<stri
     byCategory.set(pc.categoryId, [...(byCategory.get(pc.categoryId) || []), pc.productId]);
   }
 
-  const result: Record<string, string> = {};
+  const sets = new Map<string, Set<string>>();
+  const add = (productId: string, code: string) => {
+    let s = sets.get(productId);
+    if (!s) sets.set(productId, (s = new Set()));
+    s.add(code);
+  };
+
+  const all: string[] = [];
   for (const d of live) {
     const code = d.code!.toUpperCase();
-    for (const { productId } of d.productDiscounts) result[productId] = code;
-    for (const b of d.brandIds || []) for (const id of byBrand.get(b) || []) result[id] = code;
-    for (const { categoryId } of d.categoryDiscounts) for (const id of byCategory.get(categoryId) || []) result[id] = code;
+    if (d.applyToAll) {
+      if (!all.includes(code)) all.push(code);
+      continue;
+    }
+    for (const { productId } of d.productDiscounts) add(productId, code);
+    for (const b of d.brandIds || []) for (const id of byBrand.get(b) || []) add(id, code);
+    for (const { categoryId } of d.categoryDiscounts) for (const id of byCategory.get(categoryId) || []) add(id, code);
   }
-  return result;
+
+  const codes: Record<string, string[]> = {};
+  for (const [productId, s] of sets) codes[productId] = [...s];
+  return { codes, all };
 }

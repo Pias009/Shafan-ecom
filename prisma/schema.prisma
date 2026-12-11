@@ -669,6 +669,9 @@ model Discount {
   popupLink      String?
   popupUpdatedAt DateTime? // Bumped when the banner changes, so visitors see the new one once
 
+  // Advertise this code as a chip on the product cards it covers (every card when applyToAll)
+  showOnProductCard Boolean @default(false)
+
   // Status
   active    Boolean @default(true)
   autoApply Boolean @default(false) // Auto-apply to eligible products

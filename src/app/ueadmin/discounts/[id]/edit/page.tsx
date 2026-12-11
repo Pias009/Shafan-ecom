@@ -124,6 +124,7 @@ export default function EditDiscountPage() {
             maxUsesPerUser: (discount as any).maxUsesPerUser,
             maxUsesPerOrder: (discount as any).maxUsesPerOrder,
             autoApply: (discount as any).autoApply,
+            showOnProductCard: (discount as any).showOnProductCard || false,
             popupEnabled: (discount as any).popupEnabled || false,
             popupImage: (discount as any).popupImage || "",
             popupAction: (discount as any).popupAction || "COPY_CODE",
