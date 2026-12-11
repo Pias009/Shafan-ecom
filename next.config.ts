@@ -92,9 +92,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Default page cache. /api/media/* is excluded: the media route sets a one-year
-        // immutable cache on images and none on errors, and this rule would override both.
-        source: '/:path((?!api/media/).*)',
+        // Files in /public only. Pages keep Next's own headers: caching them in the browser
+        // hid new coupons and offers for an hour. /api/media/* sets its own cache.
+        source: '/:path((?!api/|_next/).*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|mp4|webm))',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=3600' },
         ],

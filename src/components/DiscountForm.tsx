@@ -1,5 +1,6 @@
 "use client";
 
+import { localInputToIso } from "@/lib/local-datetime";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -330,6 +331,8 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
     const firstCountry = COUNTRIES.find((c) => form.countries.includes(c.code))?.code;
     return {
       ...form,
+      startDate: localInputToIso(form.startDate),
+      endDate: localInputToIso(form.endDate),
       value: firstCountry ? countryValues[firstCountry] || 0 : 0,
       countryValues,
       countryMinOrders: pick(form.countryMinOrders),

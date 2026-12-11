@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { localInputToIso } from "@/lib/local-datetime";
 import { X, Search, Plus, Loader2, ArrowUp, ArrowDown, Package, Check } from "lucide-react";
 import { EMPTY_POPUP, PopupBannerFields, popupBannerError, type PopupBannerValue } from "@/components/admin/PopupBannerFields";
 
@@ -210,7 +211,7 @@ export function OfferSectionForm({ initialData, isEditing = false }: OfferSectio
       const res = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, coupon: { ...form.coupon, endDate: localInputToIso(form.coupon.endDate) } }),
       });
 
       if (!res.ok) {

@@ -35,7 +35,8 @@ import toast from "react-hot-toast";
 
 interface Coupon {
   id: string;
-  code: string;
+  /** null = the discount applies by itself, nothing to copy. */
+  code: string | null;
   description: string;
   discountType: string;
   value: number;
@@ -395,7 +396,9 @@ export function OffersClient({
           {coupons.length > 0 && (
             <div className="mb-3.5 sm:mb-6">
               <div className="flex flex-col gap-2.5 max-w-3xl mx-auto">
-                {coupons.map((coupon) => (
+                {coupons.map((coupon) => {
+                  const code = coupon.code;
+                  return (
                   <div
                     key={coupon.id}
                     className="relative bg-gradient-to-r from-pink-50/80 via-white to-amber-50/50 rounded-2xl border border-pink-200/70 p-2.5 sm:p-3.5 shadow-[0_2px_10px_rgba(137,7,84,0.04)] hover:shadow-md transition-all flex items-center justify-between gap-2 sm:gap-4 overflow-hidden group"
@@ -421,35 +424,42 @@ export function OffersClient({
                         <p className="text-[10px] sm:text-xs text-slate-500 font-medium truncate mt-0.5 sm:mt-1">
                           {coupon.endDate
                             ? `Valid until ${new Date(coupon.endDate).toLocaleDateString()}`
-                            : "Use code at checkout for instant savings"}
+                            : code
+                              ? "Use code at checkout for instant savings"
+                              : "Applied automatically, no code needed"}
                         </p>
                       </div>
                     </div>
 
                     {/* Right: Code Pill & Copy Action */}
                     <div className="flex items-center gap-1.5 shrink-0 pr-1 sm:pr-2">
+                      {!code ? (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:px-3.5 sm:text-xs">
+                          Auto applied
+                        </span>
+                      ) : (
                       <div
-                        onClick={() => handleCopyCode(coupon.code)}
+                        onClick={() => handleCopyCode(code)}
                         className="flex items-center gap-1 sm:gap-1.5 bg-white border border-slate-200/90 hover:border-[#890754]/60 rounded-full pl-2 sm:pl-3.5 pr-1 sm:pr-1.5 py-1 cursor-pointer shadow-xs active:scale-95 transition-all"
                         title="Click to copy code"
                       >
                         <span className="font-mono text-xs sm:text-sm font-bold tracking-wider text-slate-800 select-all">
-                          {coupon.code}
+                          {code}
                         </span>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleCopyCode(coupon.code);
+                            handleCopyCode(code);
                           }}
                           className={`px-2.5 sm:px-3.5 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-200 flex items-center gap-1 shadow-xs ${
-                            copiedCode === coupon.code
+                            copiedCode === code
                               ? "bg-emerald-600 text-white"
                               : "bg-[#890754] text-white hover:bg-[#6c0542] active:scale-95"
                           }`}
-                          aria-label={`Copy code ${coupon.code}`}
+                          aria-label={`Copy code ${code}`}
                         >
-                          {copiedCode === coupon.code ? (
+                          {copiedCode === code ? (
                             <>
                               <Check size={11} className="stroke-[3]" />
                               <span className="hidden xs:inline">Copied</span>
@@ -462,9 +472,11 @@ export function OffersClient({
                           )}
                         </button>
                       </div>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

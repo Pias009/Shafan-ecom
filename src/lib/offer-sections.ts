@@ -153,7 +153,7 @@ export async function getSectionCouponForForm(discountId: string | null) {
     value: d.value,
     maxLimitAmount: d.maxLimitAmount,
     minimumOrderValue: d.minimumOrderValue,
-    endDate: d.endDate ? d.endDate.toISOString().slice(0, 16) : "",
+    endDate: d.endDate ? d.endDate.toISOString() : "",
     uses: d.uses,
   };
 }

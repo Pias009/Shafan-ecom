@@ -22,6 +22,7 @@ export default async function OffersPage() {
         active: true,
         status: "ACTIVE",
       },
+      orderBy: { createdAt: "desc" },
     });
     const activeDiscounts = activeDiscountsRaw.filter(
       (d: any) =>
@@ -29,13 +30,17 @@ export default async function OffersPage() {
         (!d.endDate || new Date(d.endDate) >= now)
     );
 
-    // Extract coupons (discounts with codes)
+    // Coupon cards: discounts with a code, plus offers that apply by themselves.
     coupons = activeDiscounts
-      .filter((d: any) => d.code && d.code !== "SALE")
+      .filter((d: any) => {
+        if (d.code) return d.code !== "SALE";
+        // Same rule as loadAutoOffers: one with a minimum order never reaches the prices.
+        return d.autoApply && !(d.minimumOrderValue > 0) && !Object.keys(d.countryMinOrders || {}).length;
+      })
       .map((d: any) => ({
         id: d.id,
-        code: d.code,
-        description: d.description || `${d.value}${d.discountType === "PERCENTAGE" ? "%" : " USD"} OFF`,
+        code: d.code || null,
+        description: d.description || (!d.code && d.name) || `${d.value}${d.discountType === "PERCENTAGE" ? "%" : " USD"} OFF`,
         discountType: d.discountType,
         value: d.value,
         endDate: d.endDate,

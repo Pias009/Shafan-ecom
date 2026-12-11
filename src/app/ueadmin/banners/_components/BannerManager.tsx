@@ -1,5 +1,6 @@
 "use client";
 
+import { isoToLocalInput, localInputToIso } from "@/lib/local-datetime";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Plus, Trash2, Edit2, Check, X, Tag, Upload, Link as LinkIcon, ImageIcon, Layers, Eye, EyeOff, Type, Palette } from "lucide-react";
@@ -125,8 +126,8 @@ export function BannerManager({ placement, config }: { placement: BannerPlacemen
       ...form,
       sortOrder: Number(form.sortOrder),
       priority: Number(form.priority) || 2,
-      startDate: form.startDate || null,
-      endDate: form.endDate || null,
+      startDate: localInputToIso(form.startDate) || null,
+      endDate: localInputToIso(form.endDate) || null,
       discountId: form.discountId || null,
     };
     const method = editing ? "PUT" : "POST";
@@ -178,8 +179,8 @@ export function BannerManager({ placement, config }: { placement: BannerPlacemen
       backgroundColor: banner.backgroundColor || "",
       textColor: banner.textColor || "#ffffff",
       backgroundImage: banner.backgroundImage || "",
-      startDate: banner.startDate || "",
-      endDate: banner.endDate || "",
+      startDate: isoToLocalInput(banner.startDate),
+      endDate: isoToLocalInput(banner.endDate),
       priority: banner.priority || 2,
       discountId: banner.discountId || "",
       placement: getBannerPlacement(banner),

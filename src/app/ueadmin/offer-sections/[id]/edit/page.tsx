@@ -1,5 +1,6 @@
 "use client";
 
+import { isoToLocalInput } from "@/lib/local-datetime";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Loader } from "lucide-react";
@@ -98,7 +99,7 @@ export default function EditOfferSectionPage() {
                 value: String(section.coupon.value ?? ""),
                 maxLimitAmount: section.coupon.maxLimitAmount != null ? String(section.coupon.maxLimitAmount) : "",
                 minimumOrderValue: section.coupon.minimumOrderValue != null ? String(section.coupon.minimumOrderValue) : "",
-                endDate: section.coupon.endDate || "",
+                endDate: isoToLocalInput(section.coupon.endDate),
               },
             }),
           }}

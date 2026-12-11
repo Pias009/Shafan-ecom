@@ -1,5 +1,6 @@
 'use client';
 
+import { isoToLocalInput } from "@/lib/local-datetime";
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { DiscountForm } from '@/components/DiscountForm';
@@ -54,8 +55,8 @@ export default function EditDiscountPage() {
           productIds: data.productDiscounts?.map((pd: any) => pd.productId) || [],
           categoryIds: data.categoryDiscounts?.map((cd: any) => cd.categoryId) || [],
           // Format dates for datetime-local input (YYYY-MM-DDTHH:mm)
-          startDate: data.startDate ? new Date(data.startDate).toISOString().slice(0, 16) : '',
-          endDate: data.endDate ? new Date(data.endDate).toISOString().slice(0, 16) : '',
+          startDate: isoToLocalInput(data.startDate),
+          endDate: isoToLocalInput(data.endDate),
         };
         
         setDiscount(transformedDiscount);
