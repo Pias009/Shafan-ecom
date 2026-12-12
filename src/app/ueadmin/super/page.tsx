@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 
 import { prisma } from "@/lib/prisma";
 import SuperGuard from "../_components/SuperGuard";
@@ -9,6 +10,7 @@ import { inviteAdmin } from "./actions";
 export const dynamic = 'force-dynamic';
 
 export default async function SuperAdminConsole() {
+  await requireAdminPage();
   const [
     admins,
     ordersCount,

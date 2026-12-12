@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from '@/lib/prisma';
 import { getAccessibleStoreIds } from '@/lib/admin-session';
 import TrendingClient from './TrendingClient';
@@ -17,6 +18,7 @@ interface Product {
 }
 
 export default async function TrendingPage() {
+  await requireAdminPage();
   const accessibleStoreIds = await getAccessibleStoreIds();
   
   let products: Product[] = [];

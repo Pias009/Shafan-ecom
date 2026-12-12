@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { AddProductForm } from './AddProductForm';
 import { Suspense } from 'react';
 
@@ -97,6 +98,7 @@ async function getStoreAccess() {
 }
 
 export default async function AddProductPage() {
+  await requireAdminPage();
   // Fetch all data in parallel with individual error handling
   const [brands, categories, subCategories, skinTones, skinConcerns, storeAccess] = await Promise.allSettled([
     getBrands(),

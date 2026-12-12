@@ -19,7 +19,7 @@ export function AdminSidebar({
   const { data: session } = useAdminSession();
   const pathname = usePathname();
   const router = useRouter();
-  const groups = visibleGroups(session?.role === "SUPERADMIN");
+  const groups = session ? visibleGroups(session.access) : [];
 
   const handleLogout = async () => {
     try {
@@ -135,7 +135,7 @@ export function AdminSidebar({
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-medium text-slate-100">{session?.name || "Admin"}</div>
               <div className="truncate text-[11px] text-slate-400">
-                {session?.role === "SUPERADMIN" ? "Super admin" : "Admin"} · {session?.email}
+                {session?.role === "SUPERADMIN" ? "Super admin" : session?.access.roleName || "Admin"} · {session?.email}
               </div>
             </div>
           )}

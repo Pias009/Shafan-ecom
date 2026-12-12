@@ -23,20 +23,20 @@ export default function UnauthorizedPage() {
             Possible Reasons
           </h2>
           <ul className="text-left space-y-2 text-sm text-black/70">
-            <li>• Your admin account is not assigned to this region</li>
-            <li>• You are trying to access a store outside your jurisdiction</li>
+            <li>• Your admin role doesn&apos;t include this section</li>
+            <li>• This section is for super admins only</li>
             <li>• Your session has expired or is invalid</li>
-            <li>• Your account permissions have been revoked</li>
+            <li>• Your account permissions have been changed</li>
           </ul>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link 
-            href="/ueadmin/dashboard" 
+            href="/ueadmin" 
             className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-black text-white font-black text-xs uppercase tracking-widest rounded-full hover:scale-105 transition-transform"
           >
             <ArrowLeft size={16} />
-            Return to Dashboard
+            Go to my admin home
           </Link>
           <Link 
             href="/ueadmin/login" 

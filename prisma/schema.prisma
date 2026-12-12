@@ -100,6 +100,13 @@ model User {
   
   // Permissions (JSON for granular access)
   permissions Json?
+
+  // Admin role (custom permissions). ADMIN without a role has full access.
+  adminRoleId String?    @db.ObjectId
+  adminRole   AdminRole? @relation(fields: [adminRoleId], references: [id])
+
+  // Admin sessions issued before this moment are rejected (set on password change)
+  passwordChangedAt DateTime?
   
   // Activity tracking
   lastActivityAt DateTime?
@@ -119,6 +126,18 @@ model User {
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   @@index([role, createdAt])
+}
+
+// Named set of admin permissions (see src/lib/admin-permissions.ts)
+model AdminRole {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  permissions String[] // e.g. ["orders:manage", "products:view"]
+  users       User[]
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model AdminActivityLog {

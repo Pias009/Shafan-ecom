@@ -7,6 +7,8 @@ import toast from "react-hot-toast";
 import { Bell, ChevronRight, ExternalLink, Menu, PanelLeft, Search } from "lucide-react";
 import { breadcrumbsFor } from "./admin-nav";
 import { formatOrderNumber } from "@/lib/order-number";
+import { hasPermission } from "@/lib/admin-permissions";
+import { useAdminSession } from "./useAdminSession";
 
 type NewOrder = {
   id: string;
@@ -176,6 +178,8 @@ export function AdminTopbar({
 }) {
   const pathname = usePathname() || "/ueadmin";
   const crumbs = breadcrumbsFor(pathname);
+  const { data: session } = useAdminSession();
+  const canSeeOrders = !!session && hasPermission(session.access, "orders", "view");
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-md sm:px-5">
@@ -229,7 +233,7 @@ export function AdminTopbar({
         <Search size={18} />
       </button>
 
-      <NewOrdersBell />
+      {canSeeOrders && <NewOrdersBell />}
 
       <a
         href="/"

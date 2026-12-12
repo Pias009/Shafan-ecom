@@ -6,7 +6,8 @@ import { User } from "lucide-react";
 
 function nextPath() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/ueadmin/") && !next.startsWith("//") ? next : "/ueadmin/dashboard";
+  // /ueadmin sends each admin to the first section their role allows.
+  return next && next.startsWith("/ueadmin/") && !next.startsWith("//") ? next : "/ueadmin";
 }
 
 export default function AdminLogin() {

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleStoreIds } from '@/lib/admin-session';
@@ -41,6 +42,7 @@ function hasValidPrice(p: Product, country: string = 'AE'): boolean {
 }
 
 export default async function FreshFromShelfPage() {
+  await requireAdminPage();
   const accessibleStoreIds = await getAccessibleStoreIds();
   
   let products: Product[] = [];

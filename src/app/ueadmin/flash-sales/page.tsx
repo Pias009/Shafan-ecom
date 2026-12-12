@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { FlashSalesTable } from './_components/FlashSalesTable';
@@ -5,6 +6,7 @@ import { FlashSalesTable } from './_components/FlashSalesTable';
 export const dynamic = 'force-dynamic';
 
 export default async function FlashSalesPage() {
+  await requireAdminPage();
   const products = await prisma.product.findMany({
     include: {
       brand: true,

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-session";
 import { DEFAULT_REJUVENATE_SECTION, RejuvenateSectionConfig } from "@/lib/rejuvenate-section";
@@ -6,6 +7,7 @@ import RejuvenateSectionClient from "./_components/RejuvenateSectionClient";
 export const dynamic = "force-dynamic";
 
 export default async function RejuvenateAdminPage() {
+  await requireAdminPage();
   await requireAdminSession();
 
   const [setting, products] = await Promise.all([

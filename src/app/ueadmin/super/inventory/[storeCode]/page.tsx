@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
 import SuperGuard from "../../../_components/SuperGuard";
 import { Package, Store, ArrowLeft, TrendingDown, TrendingUp, AlertTriangle, RefreshCw, CheckCircle } from "lucide-react";
@@ -10,6 +11,7 @@ interface StoreInventoryPageProps {
 }
 
 export default async function StoreInventoryDetailPage({ params }: StoreInventoryPageProps) {
+  await requireAdminPage();
   const { storeCode } = await params;
   
   const [store, inventory, products] = await Promise.all([

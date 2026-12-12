@@ -2,8 +2,9 @@ import {
   LayoutDashboard, LineChart, Sparkles, ShoppingBag, Package, Tag, Layers, FolderTree, Users,
   Home, Gift, Zap, Leaf, Flame, Palette, Image as ImageIcon, GalleryHorizontal, Megaphone,
   Bell, Percent, Mail, Activity, Truck, Receipt, ShoppingCart, Store, BookOpen, FlaskConical,
-  ShieldCheck, UserCog, KeyRound, Boxes, ScanFace, Droplets, Brush, Plus, FileText, type LucideIcon,
+  ShieldCheck, UserCog, KeyRound, BadgeCheck, CircleUser, Boxes, ScanFace, Droplets, Brush, Plus, FileText, type LucideIcon,
 } from "lucide-react";
+import { canAccessPath, type AdminAccess } from "@/lib/admin-permissions";
 
 export type NavItem = {
   label: string;
@@ -78,9 +79,16 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    title: "Account",
+    items: [
+      { label: "My account", href: "/ueadmin/account", icon: CircleUser, keywords: "change password email login profile" },
+    ],
+  },
+  {
     title: "Super admin",
     items: [
-      { label: "Admin team", href: "/ueadmin/super/admins", icon: UserCog, superOnly: true, keywords: "invite roles" },
+      { label: "Admin team", href: "/ueadmin/super/admins", icon: UserCog, superOnly: true, keywords: "invite create admin password" },
+      { label: "Roles & permissions", href: "/ueadmin/super/roles", icon: BadgeCheck, superOnly: true, keywords: "role access rights" },
       { label: "Login approvals", href: "/ueadmin/super/approvals", icon: KeyRound, superOnly: true },
       { label: "Store inventory", href: "/ueadmin/super/inventory", icon: Boxes, superOnly: true },
       { label: "Face login", href: "/ueadmin/super/face", icon: ScanFace, superOnly: true },
@@ -99,10 +107,19 @@ export const QUICK_ACTIONS: NavItem[] = [
   { label: "Minimum order value", href: "/ueadmin/settings/vat-delivery#min-order", icon: ShoppingCart },
 ];
 
-export function visibleGroups(isSuper: boolean): NavGroup[] {
+/** Nav groups with only the items this admin's role can open. */
+export function visibleGroups(access: AdminAccess): NavGroup[] {
   return NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.superOnly || isSuper) }))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => (!i.superOnly || access.isSuper) && canAccessPath(access, i.href, "GET")),
+    }))
     .filter((g) => g.items.length > 0);
+}
+
+/** Quick actions create things, so they need manage rights for their section. */
+export function visibleQuickActions(access: AdminAccess): NavItem[] {
+  return QUICK_ACTIONS.filter((i) => canAccessPath(access, i.href.split("#")[0], "POST"));
 }
 
 export function isActive(item: NavItem, pathname: string | null): boolean {

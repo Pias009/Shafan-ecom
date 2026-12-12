@@ -9,6 +9,7 @@ export default function AdminSetupPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const emailParam = searchParams?.get("email") || "";
+  const token = searchParams?.get("token") || "";
 
   const [email, setEmail] = useState(emailParam);
   const [password, setPassword] = useState("");
@@ -22,8 +23,8 @@ export default function AdminSetupPage() {
       toast.error("Passwords do not match");
       return;
     }
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      toast.error("Password must be at least 8 characters, with a letter and a number");
       return;
     }
 
@@ -32,7 +33,7 @@ export default function AdminSetupPage() {
       const res = await fetch("/api/admin/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, token }),
       });
 
       if (res.ok) {

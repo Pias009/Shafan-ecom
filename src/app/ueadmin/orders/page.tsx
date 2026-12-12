@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import React from 'react';
 import { prisma } from '@/lib/prisma';
 import { OrderStatus, Prisma } from '@prisma/client';
@@ -78,6 +79,7 @@ export default async function OrdersPage({
 }: {
   searchParams?: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const rawStatus = params?.status || 'ALL';
   const status = rawStatus in OrderStatus ? rawStatus : 'ALL';

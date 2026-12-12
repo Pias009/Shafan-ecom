@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import React from 'react';
 import Link from 'next/link';
 import { Prisma, Role } from '@prisma/client';
@@ -30,6 +31,7 @@ export default async function UsersPage({
 }: {
   searchParams?: Promise<{ q?: string; role?: string; page?: string }>;
 }) {
+  await requireAdminPage();
   const params = await searchParams;
   const q = (params?.q || '').trim();
   const role = params?.role && params.role in Role ? (params.role as Role) : 'ALL';

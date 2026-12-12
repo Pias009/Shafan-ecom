@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
 import SuperGuard from "../../_components/SuperGuard";
 import { AlertCircle, CheckCircle, XCircle, Clock, User, Store, Globe, Shield } from "lucide-react";
@@ -7,6 +8,7 @@ import { approveLoginRequest, rejectLoginRequest } from "../approval-actions";
 export const dynamic = 'force-dynamic';
 
 export default async function SuperAdminApprovalsPage() {
+  await requireAdminPage();
   // Fetch pending login approvals
   const pendingApprovals = await prisma.loginApproval.findMany({
     where: { status: "PENDING" },

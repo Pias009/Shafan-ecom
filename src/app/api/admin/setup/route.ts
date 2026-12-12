@@ -1,47 +1,50 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { hashInviteToken, normalizeEmail, passwordProblem } from '@/lib/admin-accounts';
 
+// Invited admins set their first password here. Needs the token from the
+// invite email: knowing an invited address is not enough.
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const { email: rawEmail, password, token } = await req.json();
+    const email = normalizeEmail(rawEmail);
 
-    if (!email || !password || password.length < 8) {
-      return NextResponse.json({ error: 'Invalid input data' }, { status: 400 });
+    if (!email || typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+      return NextResponse.json({ error: 'This setup link is invalid. Ask a super admin to send a new invite.' }, { status: 400 });
     }
+    const problem = passwordProblem(password);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-    // Find the user who is an ADMIN but has NO passwordHash (invited)
-    const user = await prisma.user.findFirst({
-      where: {
-        email,
-        role: 'ADMIN',
-        passwordHash: null
-      }
+    const invite = await prisma.passwordResetToken.findUnique({
+      where: { token: hashInviteToken(token) },
+      include: { user: { select: { id: true, email: true, role: true, passwordHash: true } } },
     });
-
-    if (!user) {
-      return NextResponse.json({ error: 'Invitation not found or already verified' }, { status: 404 });
+    const user = invite?.user;
+    if (
+      !invite || !user || invite.expires < new Date() ||
+      normalizeEmail(user.email) !== email ||
+      (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') || user.passwordHash
+    ) {
+      return NextResponse.json({ error: 'Invitation not found, expired or already used. Ask a super admin for a new invite.' }, { status: 404 });
     }
 
-    // Hash the password
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    // Update the user
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        passwordHash,
+        passwordHash: await bcrypt.hash(password, 12),
+        passwordChangedAt: new Date(),
         isVerified: true,
-      }
+      },
     });
+    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
 
-    // Optional: Log the activity
     await prisma.auditLog.create({
       data: {
         action: 'ADMIN_SETUP_COMPLETE',
         actorId: user.id,
         details: `Admin account initialized for ${email}`,
-      }
+      },
     });
 
     return NextResponse.json({ success: true });

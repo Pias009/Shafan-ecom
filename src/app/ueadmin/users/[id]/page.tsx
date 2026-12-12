@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import React from 'react';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
@@ -6,6 +7,7 @@ import UserAddressManager from './_components/UserAddressManager';
 import { formatOrderNumber } from '@/lib/order-number';
 
 export default async function UserDetailsPage(props: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const params = await props.params;
   const id = params.id;
 

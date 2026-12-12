@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { ArrowLeft, Package, User, MapPin, CreditCard, Clock, Truck, ShieldCheck, Info, DollarSign, ShoppingCart, Globe, Store, Scale } from 'lucide-react';
@@ -34,6 +35,7 @@ function getPaymentMethodDisplay(method: string | null): string {
 export const dynamic = 'force-dynamic';
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const { id } = await params;
   let order;
   try {

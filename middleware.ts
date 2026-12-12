@@ -9,6 +9,13 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl.clone()
   const pathname = url.pathname
 
+  // Admin role checks (src/lib/admin-session.ts) read the path and method from
+  // these headers. Always overwritten, so a client can't send its own values.
+  const forwardHeaders = new Headers(req.headers)
+  forwardHeaders.set('x-admin-path', pathname)
+  forwardHeaders.set('x-admin-method', req.method)
+  const passThrough = { request: { headers: forwardHeaders } }
+
   // console.log(`[Request] ${req.method} ${pathname} - ${new Date().toISOString()}`)
 
   // 1. FAST EXCLUSIONS
@@ -39,7 +46,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // Only in the matcher so the lock can close it; NextAuth handles the rest itself.
-  if (pathname.startsWith('/api/auth')) return NextResponse.next()
+  if (pathname.startsWith('/api/auth')) return NextResponse.next(passThrough)
 
   // CORS for all API routes — lets the mobile app (and browser-based test clients
   // like Flutter Web) read/write the API without preflight blocking
@@ -47,10 +54,10 @@ export async function middleware(req: NextRequest) {
     if (req.method === 'OPTIONS') {
       return applyCorsHeaders(new NextResponse(null, { status: 204 }), req)
     }
-    return applyCorsHeaders(NextResponse.next(), req)
+    return applyCorsHeaders(NextResponse.next(passThrough), req)
   }
 
-  if (isStaticAsset || isNextInternal || isLockStatusApi || isBot || isWebhook) return NextResponse.next()
+  if (isStaticAsset || isNextInternal || isLockStatusApi || isBot || isWebhook) return NextResponse.next(passThrough)
 
   // 2. ADMIN PROTECTION
   if (pathname.startsWith('/ueadmin')) {
@@ -101,7 +108,7 @@ export async function middleware(req: NextRequest) {
   const storeParam = url.searchParams.get('store');
   if (storeParam && countryToStore[storeParam.toUpperCase()]) {
     const storeCode = countryToStore[storeParam.toUpperCase()];
-    const res = NextResponse.next();
+    const res = NextResponse.next(passThrough);
     res.cookies.set('store_code', storeCode, { path: '/', maxAge: 60 * 60 * 24 * 30 });
     return res;
   }
@@ -110,13 +117,13 @@ export async function middleware(req: NextRequest) {
   const pathCountryMatch = pathname.match(/_(AE|SA|KW|BH|OM|QA)(?:\/|$)/i);
   if (pathCountryMatch && countryToStore[pathCountryMatch[1].toUpperCase()]) {
     const storeCode = countryToStore[pathCountryMatch[1].toUpperCase()];
-    const res = NextResponse.next();
+    const res = NextResponse.next(passThrough);
     res.cookies.set('store_code', storeCode, { path: '/', maxAge: 60 * 60 * 24 * 30 });
     return res;
   }
 
   const hasStore = req.cookies.get('store_code');
-  if (hasStore) return NextResponse.next();
+  if (hasStore) return NextResponse.next(passThrough);
 
   // Visitor country from the edge in front of the app: Vercel, or Cloudflare when
   // proxied (Railway itself sends no geo header, so without Cloudflare this is AE).
@@ -130,7 +137,7 @@ export async function middleware(req: NextRequest) {
   // Strict check: only auto-map the 6 GCC countries, otherwise default to UAE (AED)
   const storeCode = countryToStore[countryCode] || 'UAE'
 
-  const res = NextResponse.next()
+  const res = NextResponse.next(passThrough)
   res.cookies.set('store_code', storeCode, { path: '/', maxAge: 60 * 60 * 24 * 30 })
   return res
 

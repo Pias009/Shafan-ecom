@@ -6,6 +6,31 @@ import { AdminSidebar } from "./AdminSidebar";
 import { AdminTopbar } from "./AdminTopbar";
 import { CommandPalette } from "./CommandPalette";
 import { AdminSessionProvider, type AdminUser } from "./AdminSessionContext";
+import Link from "next/link";
+import { ShieldOff } from "lucide-react";
+import { canAccessPath, homePathFor, type AdminAccess } from "@/lib/admin-permissions";
+
+/** Shown in place of a page the admin's role doesn't cover (client navigations). */
+function NoAccess({ access }: { access: AdminAccess }) {
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-rose-50 text-rose-600">
+        <ShieldOff size={20} />
+      </span>
+      <h1 className="mt-4 text-lg font-semibold text-slate-900">You don&apos;t have access to this page</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        Your role{access.roleName ? <> (<strong className="font-medium text-slate-700">{access.roleName}</strong>)</> : null} doesn&apos;t
+        include this section. Ask a super admin if you need it.
+      </p>
+      <Link
+        href={homePathFor(access)}
+        className="mt-5 inline-flex h-9 items-center rounded-lg bg-slate-900 px-3.5 text-sm font-medium text-white hover:bg-slate-800"
+      >
+        Go to an allowed page
+      </Link>
+    </div>
+  );
+}
 
 const COLLAPSE_KEY = "adm-sidebar-collapsed";
 
@@ -78,12 +103,15 @@ export function UeAdminLayoutContent({ user, children }: { user: AdminUser | nul
 
   if (!user) return null;
 
+  const allowed = !pathname || canAccessPath(user.access, pathname, "GET");
+  const page = allowed ? children : <NoAccess access={user.access} />;
+
   // Kira HQ is a full-screen workspace with its own top bar (and a link back to the admin).
   if (pathname?.startsWith("/ueadmin/kira")) {
     return (
       <AdminSessionProvider user={user}>
         <div className="admin-scope adm-raw select-text" data-admin-panel="true" data-lenis-prevent="true">
-          {children}
+          {page}
         </div>
       </AdminSessionProvider>
     );
@@ -128,12 +156,12 @@ export function UeAdminLayoutContent({ user, children }: { user: AdminUser | nul
             data-lenis-prevent="true"
           >
             <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
-              {children}
+              {page}
             </div>
           </main>
         </div>
 
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} isSuper={user.role === "SUPERADMIN"} />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} access={user.access} />
       </div>
     </AdminSessionProvider>
   );

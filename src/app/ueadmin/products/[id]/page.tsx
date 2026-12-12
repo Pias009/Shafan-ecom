@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getServerAuthSession } from '@/lib/auth';
@@ -6,6 +7,7 @@ import { EditProductForm } from './EditProductForm';
 export const dynamic = 'force-dynamic';
 
 export default async function ProductEditPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const { id } = await params;
   
   try {

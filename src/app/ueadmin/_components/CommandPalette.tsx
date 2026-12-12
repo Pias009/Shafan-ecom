@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CornerDownLeft, Search, ShoppingBag, type LucideIcon } from "lucide-react";
-import { QUICK_ACTIONS, visibleGroups } from "./admin-nav";
+import { visibleGroups, visibleQuickActions } from "./admin-nav";
+import type { AdminAccess } from "@/lib/admin-permissions";
 
 type Entry = { id: string; label: string; hint: string; href: string; icon: LucideIcon; haystack: string };
 
@@ -20,7 +21,7 @@ function score(entry: Entry, q: string): number {
   return i === q.length && q.length >= 3 ? 0.5 : 0;
 }
 
-export function CommandPalette({ open, onClose, isSuper }: { open: boolean; onClose: () => void; isSuper: boolean }) {
+export function CommandPalette({ open, onClose, access }: { open: boolean; onClose: () => void; access: AdminAccess }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -28,18 +29,18 @@ export function CommandPalette({ open, onClose, isSuper }: { open: boolean; onCl
   const listRef = useRef<HTMLDivElement>(null);
 
   const entries = useMemo<Entry[]>(() => {
-    const pages = visibleGroups(isSuper).flatMap((g) =>
+    const pages = visibleGroups(access).flatMap((g) =>
       g.items.map((i) => ({
         id: i.href, label: i.label, hint: g.title, href: i.href, icon: i.icon,
         haystack: `${i.label} ${g.title} ${i.keywords || ""}`.toLowerCase(),
       })),
     );
-    const actions = QUICK_ACTIONS.map((i) => ({
+    const actions = visibleQuickActions(access).map((i) => ({
       id: `action:${i.href}`, label: i.label, hint: "Action", href: i.href, icon: i.icon,
       haystack: `${i.label} ${i.keywords || ""}`.toLowerCase(),
     }));
     return [...actions, ...pages];
-  }, [isSuper]);
+  }, [access]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

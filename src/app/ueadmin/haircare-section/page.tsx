@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-session";
 import {
@@ -9,6 +10,7 @@ import HairCareSectionClient from "./_components/HairCareSectionClient";
 export const dynamic = "force-dynamic";
 
 export default async function HairCareAdminPage() {
+  await requireAdminPage();
   await requireAdminSession();
 
   const [setting, products] = await Promise.all([

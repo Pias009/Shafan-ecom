@@ -1,12 +1,14 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { AdminAccess } from "@/lib/admin-permissions";
 
 export interface AdminUser {
   id: string;
   email: string | null;
   name: string | null;
   role: "ADMIN" | "SUPERADMIN";
+  access: AdminAccess;
 }
 
 const AdminSessionContext = createContext<AdminUser | null>(null);

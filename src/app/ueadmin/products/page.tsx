@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import Link from 'next/link';
 import { Plus, Upload } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Products' };
 
 export default async function ProductsPage() {
+  await requireAdminPage();
   const accessibleStoreIds = await getAccessibleStoreIds();
 
   // Only the columns ProductsTable renders — full product documents (descriptions,

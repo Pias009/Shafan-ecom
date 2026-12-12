@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from '@/lib/prisma';
 import { getAccessibleStoreIds } from '@/lib/admin-session';
 import { RoutineClient } from './_components/RoutineClient';
@@ -14,6 +15,7 @@ function isDummy(p: any) {
 }
 
 export default async function RoutinePage() {
+  await requireAdminPage();
   const accessibleStoreIds = await getAccessibleStoreIds();
 
   const whereClause = accessibleStoreIds.length > 0 ? {

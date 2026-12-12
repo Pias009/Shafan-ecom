@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-session";
 import { prisma } from "@/lib/prisma";
 import SuperGuard from "../../_components/SuperGuard";
 import { Package, Store, AlertTriangle, ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
@@ -6,6 +7,7 @@ import Link from "next/link";
 export const dynamic = 'force-dynamic';
 
 export default async function GlobalInventoryPage() {
+  await requireAdminPage();
   const [products, stores, inventory] = await Promise.all([
     prisma.product.count(),
     prisma.store.findMany(),
