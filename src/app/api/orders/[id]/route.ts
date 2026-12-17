@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -10,6 +12,10 @@ export async function GET(
 
   try {
     const { id } = await params;
+    // Not an order id (e.g. a checkout UUID): a plain 404, not a Prisma P2023 crash.
+    if (!OBJECT_ID.test(id)) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
     const order = await prisma.order.findUnique({
       where: { id },
       include: {
@@ -49,6 +55,9 @@ export async function PATCH(
 
     if (status !== 'CANCELLED') {
       return NextResponse.json({ error: "Only cancellation is allowed via this endpoint" }, { status: 400 });
+    }
+    if (!OBJECT_ID.test(id)) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
     const order = await prisma.order.findUnique({

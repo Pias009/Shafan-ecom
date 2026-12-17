@@ -73,6 +73,7 @@ export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
       id: true, code: true, name: true, discountType: true, value: true, countryValues: true, countryMaxLimits: true,
       maxLimitAmount: true, countries: true, applyToAll: true, brandIds: true, startDate: true, endDate: true,
       maxUses: true, uses: true, active: true, status: true, minimumOrderValue: true, countryMinOrders: true,
+      showOnProductCard: true,
       productDiscounts: { select: { productId: true } },
       categoryDiscounts: { select: { categoryId: true } },
     },
@@ -83,6 +84,9 @@ export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
     // A minimum order is a whole-cart rule; it can't be honoured as a per-product
     // sale price, so those discounts always stay coupon codes.
     .filter((d) => !(d.minimumOrderValue && d.minimumOrderValue > 0) && !hasAnyAmount(d.countryMinOrders))
+    // A code shown on product cards is advertised, not applied: it must never
+    // change the product price (the customer enters it at checkout).
+    .filter((d) => !d.showOnProductCard)
     .map((d) => ({
       id: d.id,
       code: d.code,
@@ -139,12 +143,7 @@ export function bestOfferPrice(
   return best;
 }
 
-/**
- * Brings CountryPrice sale prices in line with the live auto-apply offers.
- * Pass productIds to limit the work (e.g. after saving one product); omit for
- * the whole catalog. Idempotent: only rows that change are written.
- */
-export async function syncOfferPrices(opts: { productIds?: string[] } = {}): Promise<{ checked: number; updated: number; onSale: number }> {
+async function runOfferPriceSync(opts: { productIds?: string[] }): Promise<{ checked: number; updated: number; onSale: number }> {
   const offers = await loadAutoOffers();
   const products = await prisma.product.findMany({
     where: opts.productIds?.length ? { id: { in: opts.productIds } } : {},
@@ -192,10 +191,48 @@ export async function syncOfferPrices(opts: { productIds?: string[] } = {}): Pro
     }
   }
 
-  for (let i = 0; i < updates.length; i += 100) {
-    await prisma.$transaction(updates.slice(i, i + 100).map((u) => prisma.countryPrice.update({ where: { id: u.id }, data: u.data })));
+  // Single-row writes (each is atomic in MongoDB), a few at a time. Batching them
+  // into transactions made every overlapping sync abort with write conflicts
+  // (P2034), failing the whole run; the sync is idempotent, so a row that loses
+  // a race is simply retried.
+  for (let i = 0; i < updates.length; i += WRITE_CONCURRENCY) {
+    await Promise.all(
+      updates.slice(i, i + WRITE_CONCURRENCY).map((u) =>
+        withConflictRetry(() => prisma.countryPrice.update({ where: { id: u.id }, data: u.data }))
+      )
+    );
   }
   return { checked, updated: updates.length, onSale };
+}
+
+const WRITE_CONCURRENCY = 10;
+
+async function withConflictRetry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code !== "P2034" || attempt >= attempts) throw error;
+      await new Promise((r) => setTimeout(r, 50 * attempt + Math.random() * 100));
+    }
+  }
+}
+
+// One sync at a time per server: the cron job, discount saves and product saves
+// all trigger one, and overlapping runs only fight over the same rows.
+let syncQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Brings CountryPrice sale prices in line with the live auto-apply offers.
+ * Pass productIds to limit the work (e.g. after saving one product); omit for
+ * the whole catalog. Idempotent: only rows that change are written. Runs are
+ * queued, so concurrent callers never write at the same time.
+ */
+export function syncOfferPrices(opts: { productIds?: string[] } = {}): Promise<{ checked: number; updated: number; onSale: number }> {
+  const run = syncQueue.then(() => runOfferPriceSync(opts));
+  syncQueue = run.catch(() => undefined);
+  return run;
 }
 
 /** Product IDs whose price in `country` currently comes from an auto-apply offer. */
