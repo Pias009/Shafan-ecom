@@ -282,7 +282,8 @@ export async function POST(req: NextRequest) {
         endDate: endDateObj,
         maxUses,
         active,
-        autoApply,
+        // Showing the code on product cards is display-only, so it can't also be a sale price.
+        autoApply: !!autoApply && !(showOnProductCard && code),
         showOnProductCard: !!showOnProductCard && !!code,
         usageType,
         maxUsesPerUser: maxUsesPerUser || null,

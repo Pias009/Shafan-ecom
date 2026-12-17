@@ -241,8 +241,12 @@ export async function PUT(
         updateData.publishedAt = new Date();
       }
     }
-    if (autoApply !== undefined) updateData.autoApply = autoApply;
+    if (autoApply !== undefined) updateData.autoApply = !!autoApply;
     if (showOnProductCard !== undefined) updateData.showOnProductCard = !!showOnProductCard;
+    // A card code needs a code, and it is display-only: it never becomes a sale price.
+    const finalCode = code !== undefined ? code : existingDiscount.code;
+    if (!finalCode) updateData.showOnProductCard = false;
+    else if (updateData.showOnProductCard ?? existingDiscount.showOnProductCard) updateData.autoApply = false;
     if (uses !== undefined) updateData.uses = uses;
     if (usageType !== undefined) updateData.usageType = usageType;
     if (maxUsesPerUser !== undefined) updateData.maxUsesPerUser = maxUsesPerUser;

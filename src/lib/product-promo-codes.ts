@@ -3,13 +3,19 @@ import { isLiveFor } from "@/lib/popup-banner";
 
 // Which promo codes to advertise on product cards. Only codes the admin turned
 // "Show on product cards" on for are included. A product can carry several
-// codes; a whole-cart (applyToAll) code goes on every card.
+// codes; a whole-cart code (applyToAll, or no products/brands/categories
+// picked, which resolveCoupon treats as whole-cart) goes on every card.
+// Display only: nothing here changes a price. Mirrors resolveCoupon, so a
+// product already priced by an auto-apply offer (where codes are refused at
+// checkout) gets no chip.
 
 export interface ProductPromoCodes {
   /** productId → codes scoped to that product (directly, by brand or by category). */
   codes: Record<string, string[]>;
   /** Codes that cover every product. */
   all: string[];
+  /** Products whose price here comes from an auto-apply offer: no code works on them. */
+  onSale: string[];
 }
 
 /** Product-card promo codes that are live in `country`, newest first. */
@@ -29,13 +35,15 @@ export async function getProductPromoCodes(country: string): Promise<ProductProm
   });
 
   const live = discounts.filter((d) => d.code && isLiveFor(d, upper, now));
-  if (!live.length) return { codes: {}, all: [] };
+  if (!live.length) return { codes: {}, all: [], onSale: [] };
 
-  const scoped = live.filter((d) => !d.applyToAll);
+  const coversAll = (d: (typeof live)[number]) =>
+    d.applyToAll || (!d.productDiscounts.length && !(d.brandIds || []).length && !d.categoryDiscounts.length);
+  const scoped = live.filter((d) => !coversAll(d));
   const brandIds = [...new Set(scoped.flatMap((d) => d.brandIds || []))];
   const categoryIds = [...new Set(scoped.flatMap((d) => d.categoryDiscounts.map((c) => c.categoryId)))];
 
-  const [brandProducts, categoryProducts] = await Promise.all([
+  const [brandProducts, categoryProducts, saleRows] = await Promise.all([
     brandIds.length
       ? prisma.product.findMany({ where: { brandId: { in: brandIds } }, select: { id: true, brandId: true } })
       : Promise.resolve([]),
@@ -45,7 +53,12 @@ export async function getProductPromoCodes(country: string): Promise<ProductProm
           select: { productId: true, categoryId: true },
         })
       : Promise.resolve([]),
+    prisma.countryPrice.findMany({
+      where: { country: upper, autoDiscountId: { not: null } },
+      select: { productId: true },
+    }),
   ]);
+  const onSale = new Set(saleRows.map((r) => r.productId));
 
   const byBrand = new Map<string, string[]>();
   for (const p of brandProducts) {
@@ -67,7 +80,7 @@ export async function getProductPromoCodes(country: string): Promise<ProductProm
   const all: string[] = [];
   for (const d of live) {
     const code = d.code!.toUpperCase();
-    if (d.applyToAll) {
+    if (coversAll(d)) {
       if (!all.includes(code)) all.push(code);
       continue;
     }
@@ -77,6 +90,6 @@ export async function getProductPromoCodes(country: string): Promise<ProductProm
   }
 
   const codes: Record<string, string[]> = {};
-  for (const [productId, s] of sets) codes[productId] = [...s];
-  return { codes, all };
+  for (const [productId, s] of sets) if (!onSale.has(productId)) codes[productId] = [...s];
+  return { codes, all, onSale: all.length ? [...onSale] : [] };
 }

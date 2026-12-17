@@ -1117,7 +1117,15 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
           <input
             type="checkbox"
             checked={form.autoApply}
-            onChange={(e) => handleInputChange("autoApply", e.target.checked)}
+            onChange={(e) => {
+              setFormError(null);
+              setForm((prev) => ({
+                ...prev,
+                autoApply: e.target.checked,
+                // A sale price and a card code are exclusive: card codes never change prices.
+                showOnProductCard: e.target.checked ? false : prev.showOnProductCard,
+              }));
+            }}
             className="mt-0.5 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
           />
           <span className="text-sm text-gray-700">
@@ -1139,6 +1147,9 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
               a tag on the cards of every product it covers
               {form.applyToAll ? " (all products, since it applies to the whole store)" : ""}. A product covered by several
               codes shows them all. Only shown while the code is active, in date and in the customer&apos;s country.
+              The tag only advertises the code: product prices don&apos;t change, and customers enter the code at
+              checkout. Turning this on turns off <strong>Auto-apply as sale price</strong>. Products already on an
+              auto-apply sale price don&apos;t show the tag, because codes don&apos;t stack on them.
             </span>
           </div>
           <button
@@ -1147,7 +1158,14 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
             aria-checked={form.showOnProductCard}
             aria-label="Show code on product cards"
             disabled={!form.code}
-            onClick={() => handleInputChange("showOnProductCard", !form.showOnProductCard)}
+            onClick={() => {
+              setFormError(null);
+              setForm((prev) => ({
+                ...prev,
+                showOnProductCard: !prev.showOnProductCard,
+                autoApply: !prev.showOnProductCard ? false : prev.autoApply,
+              }));
+            }}
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
               form.showOnProductCard && form.code ? "bg-blue-600" : "bg-gray-300"
             }`}
