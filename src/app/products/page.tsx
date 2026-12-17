@@ -1,8 +1,7 @@
 import ProductsClient from "./ProductsClient";
-import { getProducts, getProductCount } from "@/lib/products";
+import { getProductsPageData } from "@/lib/products";
 import { getStoreCode } from "@/lib/server/store-utils";
 import { Suspense } from "react";
-import { prisma } from "@/lib/prisma";
 
 export const revalidate = 600;
 
@@ -30,9 +29,7 @@ export default async function ProductsPage({
     searchParams
   ]);
   
-  const page = parseInt(params.page || '1', 10);
-  // Load more products by default to show all categories
-  const limit = 1000;
+  const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
   const isTrending = params.trending === 'true';
 
   const category = params.category;
@@ -41,27 +38,9 @@ export default async function ProductsPage({
 
   // Load the whole catalog regardless of category/brand: ProductsClient filters it
   // locally, so changing a filter never swaps in a narrower list from the server.
-  const [products, totalCount, allCategories, allSubCategories, allBrands, allSkinTones, allSkinConcerns] = await Promise.all([
-    getProducts(storeCode, page, limit, undefined, undefined, isTrending),
-    isTrending ? 0 : getProductCount(storeCode),
-    prisma.category.findMany({ select: { name: true } }),
-    prisma.subCategory.findMany({ select: { name: true } }),
-    prisma.brand.findMany({ select: { name: true } }),
-    prisma.skinTone.findMany({ select: { name: true } }),
-    prisma.skinConcern.findMany({ select: { name: true } }),
-  ]);
+  // Cached (see getProductsPageData): the catalog doesn't depend on the country.
+  const { products, filterOptions } = await getProductsPageData(page, isTrending);
 
-  // Get total count for trending if needed
-  const trendingCount = isTrending ? products.length : 0;
-
-  const filterOptions = {
-    categories: allCategories.map(c => c.name),
-    subCategories: allSubCategories.map(c => c.name),
-    brands: allBrands.map(b => b.name),
-    skinTones: allSkinTones.map(s => s.name),
-    skinConcerns: allSkinConcerns.map(s => s.name),
-  };
-  
   const countryCode = getCountryCodeFromStore(storeCode);
   
   const transformed = products.map((p: any) => {

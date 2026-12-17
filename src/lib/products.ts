@@ -24,6 +24,54 @@ const getCachedHomePageData = unstable_cache(
   { revalidate: 60, tags: [HOMEPAGE_CACHE_TAG] }
 );
 
+async function fetchProductsPageData(page: number, isTrending: boolean) {
+  const [products, totalCount, categories, subCategories, brands, skinTones, skinConcerns] = await Promise.all([
+    getProducts(undefined, page, 1000, undefined, undefined, isTrending),
+    isTrending ? 0 : getProductCount(),
+    prisma.category.findMany({ select: { name: true } }),
+    prisma.subCategory.findMany({ select: { name: true } }),
+    prisma.brand.findMany({ select: { name: true } }),
+    prisma.skinTone.findMany({ select: { name: true } }),
+    prisma.skinConcern.findMany({ select: { name: true } }),
+  ]);
+  // getProducts returns [] on a database error: throw so that isn't cached.
+  if (!products.length && totalCount !== 0) throw new Error("Product catalog fetch returned nothing");
+  return {
+    products,
+    totalCount,
+    filterOptions: {
+      categories: categories.map((c) => c.name),
+      subCategories: subCategories.map((c) => c.name),
+      brands: brands.map((b) => b.name),
+      skinTones: skinTones.map((s) => s.name),
+      skinConcerns: skinConcerns.map((s) => s.name),
+    },
+  };
+}
+
+// The /products catalog is the same for every country (prices are picked from
+// countryPrices on the client), so it shares the homepage cache: one database
+// round of queries per minute instead of per visit (the database is far from
+// the server, so each visit cost seconds), cleared by every admin product,
+// offer and discount save via bustHomepageCache().
+const getCachedProductsPageData = unstable_cache(fetchProductsPageData, ["products-page-data"], {
+  revalidate: 60,
+  tags: [HOMEPAGE_CACHE_TAG],
+});
+
+export async function getProductsPageData(page: number, isTrending: boolean) {
+  try {
+    return await getCachedProductsPageData(page, isTrending);
+  } catch (error) {
+    console.error("Products page cache miss, loading directly:", error);
+    return fetchProductsPageData(page, isTrending).catch(() => ({
+      products: [] as Awaited<ReturnType<typeof getProducts>>,
+      totalCount: 0,
+      filterOptions: { categories: [], subCategories: [], brands: [], skinTones: [], skinConcerns: [] },
+    }));
+  }
+}
+
 export async function getHomePageData(storeCode?: string) {
   try {
     return await getCachedHomePageData();
