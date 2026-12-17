@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { sendEmail } from "@/lib/email";
-import { createAramexShipment } from "@/lib/shipping/aramex";
+import { aramexRecipientFromOrder, createAramexShipment } from "@/lib/shipping/aramex";
 import { promoteToOrder } from "@/services/checkout/pending-checkout";
 import { formatOrderNumber } from "@/lib/order-number";
 import { getPickupDetails, renderPickupAdminRow, renderPickupEmailBlock } from "@/lib/pickup";
@@ -109,24 +109,8 @@ export async function finalizeStripePayment({
       try {
         aramexResult = await createAramexShipment({
           orderId,
-          recipientName:
-            shippingAddress?.fullName ||
-            `${shippingAddress?.first_name || ""} ${shippingAddress?.last_name || ""}`.trim() ||
-            "Customer",
-          recipientPhone: shippingAddress?.phone || "+971048387827",
-          recipientEmail: updatedOrder.email || "customer@email.com",
-          recipientAddress:
-            shippingAddress?.street_road ||
-            shippingAddress?.address_1 ||
-            shippingAddress?.address1 ||
-            "Address",
-          recipientCity:
-            shippingAddress?.city_name ||
-            shippingAddress?.city ||
-            "City",
-          recipientCountry: countryCode,
-          productCode: "PDS",
-          weight: 0.5,
+          ...aramexRecipientFromOrder(updatedOrder),
+          weight: updatedOrder.totalWeight || 0.5,
           description: `SHANFA Order ${orderId}`,
           pieces: updatedOrder.items?.length || 1,
         });

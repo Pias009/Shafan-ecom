@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAramexShipment, trackAramexShipment } from "@/lib/shipping/aramex";
+import { requireAdminApi } from "@/lib/admin-session";
 
+// Manual Aramex create/track for admins. Booking a shipment bills the company
+// account, so this must never be open to the public.
 export async function POST(req: Request) {
+  const auth = await requireAdminApi();
+  if (auth instanceof NextResponse) return auth;
   try {
     const { action, data } = await req.json();
 
@@ -14,7 +19,7 @@ export async function POST(req: Request) {
         recipientAddress: data.recipientAddress || "Test Address, Street 123",
         recipientCity: data.recipientCity || "Dubai",
         recipientCountry: data.recipientCountry || "AE",
-        productCode: data.productCode || "PDS",
+        productCode: data.productCode,
         weight: data.weight || 0.5,
         description: data.description || "Test Shipment",
         pieces: data.pieces || 1,

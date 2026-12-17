@@ -12,6 +12,7 @@ import { getAdminApiSession } from "@/lib/admin-session";
 import { createNaqelShipment } from "@/services/shipping/naqel-api";
 import { OrderStatus } from "@prisma/client";
 import { getOrderNumber, formatOrderNumber } from "@/lib/order-number";
+import { aramexRecipientFromOrder } from "@/lib/shipping/aramex";
 
 // ─── Country code helpers ─────────────────────────────────────────────────────
 const ISO_MAP: Record<string, string> = {
@@ -71,21 +72,27 @@ function splitAddress(address: string): { line1: string; line2: string } {
 // ─── Aramex helper ────────────────────────────────────────────────────────────
 async function dispatchAramex(order: any, dimensions: any) {
   const shipping = order.shippingAddress || order.billingAddress || {};
-  const name = shipping.first_name
-    ? `${shipping.first_name} ${shipping.last_name || ""}`.trim()
-    : order.user?.name || "Customer";
-  
-  const customerPhone = sanitizePhone(shipping.phone || order.user?.phone);
+  // Reads both stored address shapes (fullName/street_road/city_name and first_name/address_1/city).
+  const recipient = aramexRecipientFromOrder({ email: order.email, shippingAddress: shipping });
+  const name = recipient.recipientName !== "Customer" ? recipient.recipientName : order.user?.name || "Customer";
+  const customerPhone = sanitizePhone(recipient.recipientPhone || order.user?.phone);
+  const shipperCountry = process.env.ARAMEX_SHIPPER_COUNTRY || "AE";
+  const destination = recipient.recipientCountry.slice(0, 2);
+  const domestic = destination === shipperCountry;
+  const isCod = order.paymentMethod === "cod" && (order.total || 0) > 0;
+  // Aramex's JSON service only reads WCF dates ("/Date(ms)/"), not ISO strings.
+  const wcfDate = (ms: number) => `/Date(${ms})/`;
 
   const payload = {
     ClientInfo: {
-      AccountCountryCode: "AE",
-      AccountEntity: "DXB",
+      AccountCountryCode: process.env.ARAMEX_COUNTRYCODE || "AE",
+      AccountEntity: process.env.ARAMEX_ENTITY || "DXB",
       AccountNumber: process.env.ARAMEX_ACCOUNT_NUMBER,
       AccountPin: process.env.ARAMEX_ACCOUNT_PIN,
       UserName: process.env.ARAMEX_USER_NAME,
       Password: process.env.ARAMEX_PASSWORD,
       Version: "v1.0",
+      Source: 24,
     },
     LabelInfo: { ReportID: 9201, ReportType: "RPT" },
     Shipments: [
@@ -96,7 +103,7 @@ async function dispatchAramex(order: any, dimensions: any) {
           PartyAddress: {
             Line1: process.env.ARAMEX_SHIPPER_ADDRESS || "Office 405, Al Diyafa Center",
             City: process.env.ARAMEX_SHIPPER_CITY || "Dubai",
-            CountryCode: process.env.ARAMEX_SHIPPER_COUNTRY || "AE",
+            CountryCode: shipperCountry,
           },
           Contact: {
             PersonName: process.env.ARAMEX_SHIPPER_NAME || "SHANFA STORE",
@@ -107,20 +114,21 @@ async function dispatchAramex(order: any, dimensions: any) {
         Consignee: {
           Reference1: getOrderNumber(order.id),
           PartyAddress: {
-            Line1: shipping.address_1 || "N/A",
-            Line2: shipping.address_2 || "",
-            City: shipping.city || "N/A",
-            PostCode: shipping.postcode || "",
-            CountryCode: (shipping.country || "AE").slice(0, 2).toUpperCase(),
+            Line1: recipient.recipientAddress || "N/A",
+            Line2: "",
+            City: recipient.recipientCity || "N/A",
+            PostCode: shipping.postalCode || shipping.postcode || "",
+            CountryCode: destination,
           },
           Contact: {
             PersonName: name,
             PhoneNumber1: customerPhone,
-            EmailAddress: shipping.email || order.user?.email || "customer@example.com",
+            CellPhone: customerPhone,
+            EmailAddress: recipient.recipientEmail || order.user?.email || "customer@example.com",
           },
         },
-        ShippingDateTime: new Date().toISOString(),
-        DueDate: new Date(Date.now() + 86_400_000).toISOString(),
+        ShippingDateTime: wcfDate(Date.now()),
+        DueDate: wcfDate(Date.now() + 86_400_000),
         Details: {
           Dimensions: {
             Length: dimensions.length,
@@ -129,18 +137,19 @@ async function dispatchAramex(order: any, dimensions: any) {
             Unit: "CM",
           },
           ActualWeight: { Value: dimensions.weight, Unit: "KG" },
-          ProductType: "PPX",
+          ProductGroup: domestic ? "DOM" : "EXP",
+          ProductType: domestic ? "ONP" : "PPX",
           PaymentType: "P",
+          Services: isCod ? "CODS" : "",
           NumberOfPieces: 1,
           DescriptionOfGoods: "Skincare / Beauty Products",
           GoodsOriginCountry: "AE",
           CustomsValueAmount: { CurrencyCode: order.currency?.toUpperCase() || "AED", Value: order.total || 0 },
           CollectAmount: { CurrencyCode: "AED", Value: 0 },
           InsuranceAmount: { CurrencyCode: "AED", Value: 0 },
-          CashOnDeliveryAmount: {
-            CurrencyCode: order.currency?.toUpperCase() || "AED",
-            Value: order.paymentMethod === "cod" ? order.total : 0,
-          },
+          CashOnDeliveryAmount: isCod
+            ? { CurrencyCode: order.currency?.toUpperCase() || "AED", Value: order.total }
+            : null,
         },
       },
     ],
@@ -152,8 +161,9 @@ async function dispatchAramex(order: any, dimensions: any) {
 
   const res = await fetch(`${baseUrl}/ShippingAPI.V2/Shipping/Service_1_0.svc/json/CreateShipments`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30_000),
   });
 
   if (!res.ok) {
@@ -163,8 +173,11 @@ async function dispatchAramex(order: any, dimensions: any) {
 
   const data = await res.json();
 
-  if (data.HasErrors) {
-    const msgs = data.Notifications?.map((n: any) => n.Message).join(", ");
+  const failedShipment = data.Shipments?.find((s: any) => s?.HasErrors);
+  if (data.HasErrors || failedShipment) {
+    const msgs = [...(data.Notifications || []), ...(failedShipment?.Notifications || [])]
+      .map((n: any) => n.Message)
+      .join(", ");
     throw new Error(`Aramex rejected shipment: ${msgs}`);
   }
 

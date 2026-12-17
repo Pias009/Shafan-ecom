@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { couponPaymentMethodError } from "@/lib/coupon";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
-import { createAramexShipment } from "@/lib/shipping/aramex";
+import { aramexRecipientFromOrder, createAramexShipment } from "@/lib/shipping/aramex";
 import { sendEmail } from "@/lib/email";
 import { revalidatePath } from "next/cache";
 import { promoteToOrder } from "@/services/checkout/pending-checkout";
@@ -74,16 +74,13 @@ export async function POST(req: Request) {
         try {
           aramexResult = await createAramexShipment({
             orderId: orderId,
-            recipientName: `${shippingAddress?.first_name || ''} ${shippingAddress?.last_name || ''}`.trim() || "Customer",
-            recipientPhone: shippingAddress?.phone || "+971048387827",
-            recipientEmail: updatedOrder.email || "customer@email.com",
-            recipientAddress: shippingAddress?.address_1 || "Address",
-            recipientCity: shippingAddress?.city || "City",
-            recipientCountry: countryCode,
-            productCode: "PDS",
-            weight: 0.5,
+            ...aramexRecipientFromOrder(updatedOrder),
+            weight: updatedOrder.totalWeight || 0.5,
             description: `SHANFA Order ${orderId}`,
             pieces: updatedOrder.items?.length || 1,
+            // Cash on delivery: the courier collects the order total.
+            codAmount: updatedOrder.total || 0,
+            codCurrency: updatedOrder.currency || undefined,
           });
         } catch (aramexError) {
           console.error("Aramex shipment creation failed:", aramexError);
