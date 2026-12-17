@@ -25,7 +25,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Dashboard", href: "/ueadmin/dashboard", icon: LayoutDashboard, keywords: "home overview stats" },
       { label: "Analytics", href: "/ueadmin/analytics", icon: LineChart, keywords: "reports revenue traffic" },
-      { label: "Agent Kira", href: "/ueadmin/kira", icon: Sparkles, keywords: "ai assistant chat operations" },
     ],
   },
   {

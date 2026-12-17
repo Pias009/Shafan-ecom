@@ -106,17 +106,6 @@ export function UeAdminLayoutContent({ user, children }: { user: AdminUser | nul
   const allowed = !pathname || canAccessPath(user.access, pathname, "GET");
   const page = allowed ? children : <NoAccess access={user.access} />;
 
-  // Kira HQ is a full-screen workspace with its own top bar (and a link back to the admin).
-  if (pathname?.startsWith("/ueadmin/kira")) {
-    return (
-      <AdminSessionProvider user={user}>
-        <div className="admin-scope adm-raw select-text" data-admin-panel="true" data-lenis-prevent="true">
-          {page}
-        </div>
-      </AdminSessionProvider>
-    );
-  }
-
   return (
     <AdminSessionProvider user={user}>
       <div

@@ -4,8 +4,7 @@ import { requireAdminApi } from "@/lib/admin-session";
 
 export const dynamic = "force-dynamic";
 
-// Real-user speed (Core Web Vitals) and JS errors from the storefront
-// (src/components/SiteHealthReporter.tsx). Read by Kira's Engineering team.
+// Real-user speed (Core Web Vitals) and JS errors telemetry endpoint.
 const ACCEPTED = new Set(["lcp", "inp", "fid", "cls", "fcp", "ttfb", "long_task", "js_error", "api_call", "page_load"]);
 const MAX_PER_REQUEST = 50;
 const MAX_METADATA_BYTES = 2000;

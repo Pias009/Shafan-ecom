@@ -32,13 +32,6 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     apis: ["/api/admin/dashboard", "/api/admin/mobile/dashboard", "/api/admin/cache-monitoring", "/api/performance"],
   },
   {
-    key: "kira",
-    label: "Agent Kira",
-    description: "The AI operations assistant.",
-    pages: ["/ueadmin/kira"],
-    apis: ["/api/admin/kira"],
-  },
-  {
     key: "orders",
     label: "Orders",
     description: "Orders, manual orders, refunds and shipments.",

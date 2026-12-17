@@ -182,15 +182,7 @@ Two code paths read **different names**, so copy whichever ones Vercel has (sett
 | `GOOGLE_PLACES_API_KEY` 🔒 | ⚪ | Google Cloud → Credentials (Places API enabled) |
 | `GOOGLE_PLACE_ID` | ⚪ | Your business's Place ID |
 
-## 10. Agent Kira (admin AI)
-
-| Variable | | Where |
-|---|---|---|
-| `GROQ_API_KEY` | 🟠🔒 | console.groq.com → API Keys (chat, voice transcription, speech) |
-| `KIRA_ACCESS_TOKEN` | ⚪🔒 | Unlock token (or set in AppSettings) |
-| `KIRA_MODEL`, `KIRA_STT_MODEL`, `KIRA_TTS_MODEL`, `KIRA_TTS_VOICE` | ⚪ | Have defaults |
-
-## 11. Store features
+## 10. Store features
 
 | Variable | | Notes |
 |---|---|---|
@@ -210,7 +202,7 @@ Found in `.env` / `vercel.env.example` but nothing reads them: `CACHE_TTL_*`, `R
 1. **Fix the database login first.** Locally the `Shanfa` MongoDB user now fails with "bad auth" (password changed or user removed in Atlas). Use the current, working connection string from Vercel.
 2. `vercel env pull .env.vercel --environment=production` to get every current value in one file.
 3. Railway → **New Project → Deploy from GitHub repo** → this repo. Railway detects Next.js and runs `npm run build` then `npm start`. Leave the build and start commands empty.
-4. **Variables** → Raw Editor → paste sections 1–11 (skip the "Don't copy" list). Add `NODE_ENV=production`, `NEXTAUTH_URL` and `NAQEL_API_URL` yourself.
+4. **Variables** → Raw Editor → paste sections 1–10 (skip the "Don't copy" list). Add `NODE_ENV=production`, `NEXTAUTH_URL` and `NAQEL_API_URL` yourself.
 5. **+ New → Bucket**, then add its variables to the web service (section 6b).
 6. **Cron service:** + New → GitHub repo (same repo) → name it `cron` → Settings:
    - Custom Start Command: `npm run cron`

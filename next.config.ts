@@ -21,12 +21,6 @@ const nextConfig: NextConfig = {
     contentDispositionType: 'attachment',
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
-  turbopack: {
-    resolveAlias: {
-      // Kira's built-in voice ships Emscripten code with Node-only `require("fs")` branches.
-      fs: { browser: './src/lib/empty-module.ts' },
-    },
-  },
   experimental: {
     optimizePackageImports: [
       'lucide-react',
@@ -97,14 +91,6 @@ const nextConfig: NextConfig = {
         source: '/:path((?!api/|_next/).*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|mp4|webm))',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=3600' },
-        ],
-      },
-      {
-        // Agent Kira's voice assistant needs the microphone; the storefront keeps it blocked.
-        // (Later entries override earlier ones for the same header key.)
-        source: '/ueadmin/:path*',
-        headers: [
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
         ],
       },
       {
