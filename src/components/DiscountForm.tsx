@@ -1117,15 +1117,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
           <input
             type="checkbox"
             checked={form.autoApply}
-            onChange={(e) => {
-              setFormError(null);
-              setForm((prev) => ({
-                ...prev,
-                autoApply: e.target.checked,
-                // A sale price and a card code are exclusive: card codes never change prices.
-                showOnProductCard: e.target.checked ? false : prev.showOnProductCard,
-              }));
-            }}
+            onChange={(e) => handleInputChange("autoApply", e.target.checked)}
             className="mt-0.5 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
           />
           <span className="text-sm text-gray-700">
@@ -1134,7 +1126,8 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
               Every product this discount covers shows its regular price crossed out and the discounted price, in every
               currency, and customers pay the sale price. Updates automatically when the discount starts, ends, changes or
               is deleted. Percentage and fixed-amount discounts only. Discounts with a <strong>minimum order</strong> can&apos;t
-              be auto-applied and stay codes. Coupon codes won&apos;t stack on top of these sale prices.
+              be auto-applied and stay codes. Coupon codes won&apos;t stack on top of these sale prices. Turn on{" "}
+              <strong>Show code on product cards</strong> too to put the code on those cards marked as applied.
             </span>
           </span>
         </label>
@@ -1147,9 +1140,18 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
               a tag on the cards of every product it covers
               {form.applyToAll ? " (all products, since it applies to the whole store)" : ""}. A product covered by several
               codes shows them all. Only shown while the code is active, in date and in the customer&apos;s country.
-              The tag only advertises the code: product prices don&apos;t change, and customers enter the code at
-              checkout. Turning this on turns off <strong>Auto-apply as sale price</strong>. Products already on an
-              auto-apply sale price don&apos;t show the tag, because codes don&apos;t stack on them.
+              {form.autoApply ? (
+                <>
+                  With <strong>Auto-apply as sale price</strong> on, the cards show the sale price, the regular price
+                  crossed out, and the code marked <em>applied</em>: customers don&apos;t need to enter it.
+                </>
+              ) : (
+                <>
+                  The tag only advertises the code: product prices don&apos;t change, and customers enter the code at
+                  checkout. Products already on an auto-apply sale price don&apos;t show the tag, because codes don&apos;t
+                  stack on them.
+                </>
+              )}
             </span>
           </div>
           <button
@@ -1158,14 +1160,7 @@ export function DiscountForm({ initialData, isEditing = false }: DiscountFormPro
             aria-checked={form.showOnProductCard}
             aria-label="Show code on product cards"
             disabled={!form.code}
-            onClick={() => {
-              setFormError(null);
-              setForm((prev) => ({
-                ...prev,
-                showOnProductCard: !prev.showOnProductCard,
-                autoApply: !prev.showOnProductCard ? false : prev.autoApply,
-              }));
-            }}
+            onClick={() => handleInputChange("showOnProductCard", !form.showOnProductCard)}
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
               form.showOnProductCard && form.code ? "bg-blue-600" : "bg-gray-300"
             }`}

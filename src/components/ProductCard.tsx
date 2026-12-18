@@ -64,7 +64,7 @@ const ProductCardComponent = function ProductCard({
   const hasHydrated = useCountryStoreReady();
   const [justAdded, setJustAdded] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const promoCodes = useProductPromoCodes(product.id, hasHydrated ? selectedCountry : null);
+  const { codes: promoCodes, applied: appliedCode } = useProductPromoCodes(product.id, hasHydrated ? selectedCountry : null);
   const shownPromoCodes = promoCodes.slice(0, MAX_PROMO_CHIPS);
   const hiddenPromoCodes = promoCodes.slice(MAX_PROMO_CHIPS);
 
@@ -182,11 +182,21 @@ const ProductCardComponent = function ProductCard({
           </div>
 
           {/* Promo codes (Top-Right, stacked) */}
-          {shownPromoCodes.length > 0 && (
+          {(appliedCode || shownPromoCodes.length > 0) && (
             <div
               style={{ transform: "translateZ(28px)" }}
               className="absolute top-2 right-2 z-20 pointer-events-none max-w-[55%] flex flex-col items-end gap-0.5"
             >
+              {appliedCode && (
+                <span
+                  title={`${appliedCode} applied: the price shown already includes it`}
+                  className="inline-flex items-center gap-0.5 max-w-full bg-[#890754] text-white text-[7px] xs:text-[7.5px] sm:text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shadow-sm"
+                >
+                  <Check size={7} strokeWidth={3} className="shrink-0 sm:w-2 sm:h-2" />
+                  <span className="truncate">{appliedCode}</span>
+                  <span className="shrink-0 font-bold normal-case tracking-normal opacity-90">· Applied</span>
+                </span>
+              )}
               {shownPromoCodes.map((code) => (
                 <span
                   key={code}

@@ -65,6 +65,27 @@ const perCountry = (json: unknown, country: string): number | null => {
   return typeof v === "number" && v > 0 ? v : null;
 };
 
+/**
+ * Whether a discount becomes a sale price: "Auto-apply" ticked, percentage or
+ * fixed amount, and no minimum order (a whole-cart rule that can't be honoured
+ * per product, so those always stay coupon codes). "Show code on product cards"
+ * doesn't matter here: on its own it only advertises the code; with auto-apply
+ * the card shows the lowered price and the code as applied.
+ */
+export function isAutoPriceOffer(d: {
+  autoApply?: boolean | null;
+  discountType: string;
+  minimumOrderValue?: number | null;
+  countryMinOrders?: unknown;
+}): boolean {
+  return (
+    !!d.autoApply &&
+    (d.discountType === "PERCENTAGE" || d.discountType === "FIXED_AMOUNT") &&
+    !(d.minimumOrderValue && d.minimumOrderValue > 0) &&
+    !hasAnyAmount(d.countryMinOrders)
+  );
+}
+
 /** Every auto-apply offer that is live right now (any country). */
 export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
   const rows = await prisma.discount.findMany({
@@ -72,21 +93,14 @@ export async function loadAutoOffers(now = new Date()): Promise<AutoOffer[]> {
     select: {
       id: true, code: true, name: true, discountType: true, value: true, countryValues: true, countryMaxLimits: true,
       maxLimitAmount: true, countries: true, applyToAll: true, brandIds: true, startDate: true, endDate: true,
-      maxUses: true, uses: true, active: true, status: true, minimumOrderValue: true, countryMinOrders: true,
-      showOnProductCard: true,
+      maxUses: true, uses: true, active: true, status: true, minimumOrderValue: true, countryMinOrders: true, autoApply: true,
       productDiscounts: { select: { productId: true } },
       categoryDiscounts: { select: { categoryId: true } },
     },
   });
   return rows
-    .filter((d) => d.discountType === "PERCENTAGE" || d.discountType === "FIXED_AMOUNT")
+    .filter(isAutoPriceOffer)
     .filter((d) => (!d.startDate || d.startDate <= now) && (!d.endDate || d.endDate >= now))
-    // A minimum order is a whole-cart rule; it can't be honoured as a per-product
-    // sale price, so those discounts always stay coupon codes.
-    .filter((d) => !(d.minimumOrderValue && d.minimumOrderValue > 0) && !hasAnyAmount(d.countryMinOrders))
-    // A code shown on product cards is advertised, not applied: it must never
-    // change the product price (the customer enters it at checkout).
-    .filter((d) => !d.showOnProductCard)
     .map((d) => ({
       id: d.id,
       code: d.code,
@@ -235,13 +249,18 @@ export function syncOfferPrices(opts: { productIds?: string[] } = {}): Promise<{
   return run;
 }
 
-/** Product IDs whose price in `country` currently comes from an auto-apply offer. */
-export async function productsOnOfferSale(productIds: string[], country: string): Promise<Set<string>> {
+/** productId → the auto-apply offer that sets its price in `country` (only products on such a sale). */
+export async function offerSaleByProduct(productIds: string[], country: string): Promise<Map<string, string>> {
   const ids = productIds.filter((id) => /^[a-f0-9]{24}$/i.test(id));
-  if (!ids.length) return new Set();
+  if (!ids.length) return new Map();
   const rows = await prisma.countryPrice.findMany({
     where: { productId: { in: ids }, country: country.toUpperCase(), autoDiscountId: { not: null } },
-    select: { productId: true },
+    select: { productId: true, autoDiscountId: true },
   });
-  return new Set(rows.map((r) => r.productId));
+  return new Map(rows.map((r) => [r.productId, r.autoDiscountId!]));
+}
+
+/** Product IDs whose price in `country` currently comes from an auto-apply offer. */
+export async function productsOnOfferSale(productIds: string[], country: string): Promise<Set<string>> {
+  return new Set((await offerSaleByProduct(productIds, country)).keys());
 }

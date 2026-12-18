@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getProductPromoCodes } from "@/lib/product-promo-codes";
 
 // GET /api/products/promo-codes?country=AE
-//   → { codes: { [productId]: ["CODE1", "CODE2"] }, all: ["SITEWIDE"], onSale: [productId] }
+//   → { codes: { [productId]: ["CODE1", "CODE2"] }, all: ["SITEWIDE"], onSale: [productId], applied: { [productId]: "CODE" } }
 // for the promo-code chips on product cards. Shared-cached briefly.
 export async function GET(request: NextRequest) {
   const raw = (request.nextUrl.searchParams.get("country") || "").trim().toUpperCase();
@@ -14,6 +14,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Product promo code lookup failed:", error);
-    return NextResponse.json({ codes: {}, all: [], onSale: [] });
+    return NextResponse.json({ codes: {}, all: [], onSale: [], applied: {} });
   }
 }
