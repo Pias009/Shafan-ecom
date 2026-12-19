@@ -41,7 +41,6 @@
     "node_modules",
     "tmp-radiant-skin",
     ".gemini",
-    "mobile-app",
     "extracted"
   ]
 }
