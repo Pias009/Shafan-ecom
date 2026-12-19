@@ -59,5 +59,11 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
-.agents
 cloudinary-migration/
+
+# AI agent files (local only)
+.agents/
+.claude/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
